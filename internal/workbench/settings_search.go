@@ -341,6 +341,10 @@ func (state *State) eachSettingsEntry(add func(settingsEntry)) {
 		agentAlias += " 金鑰 密碼管理器"
 	}
 	rowSearch(settingsConnection, m.SettingsSSHAgent, m.SettingsSSHAgentDescription, agentAlias)
+	row(settingsConnection, m.SettingsJumpMode, m.SettingsJumpModeDescription)
+	if state.jumpMode {
+		row(settingsConnection, m.SettingsJumpHostRow, m.SettingsJumpHostDescription)
+	row(settingsConnection, m.SettingsSSHAgent, m.SettingsSSHAgentDescription)
 	row(settingsConnection, m.SettingsNetworkProxy, m.SettingsNetworkProxyDescription)
 	row(settingsConnection, tools.ProxyRow, tools.ProxyDescriptionNone)
 	row(settingsConnection, m.SettingsDefaultSSHUsername, m.SettingsDefaultSSHUsernameDescription)
@@ -386,6 +390,7 @@ func (state *State) eachSettingsEntry(add func(settingsEntry)) {
 	row(settingsSecurity, m.SessionLogs.SettingsStorageRow, m.SessionLogs.SettingsStorageDescription)
 	row(settingsSecurity, m.SessionLogs.ClearUnfavorited, m.SessionLogs.ClearUnfavoritedPrompt)
 	row(settingsSecurity, m.SessionLogs.ClearAll, m.SessionLogs.ClearAllPrompt)
+	row(settingsSecurity, m.SettingsIntranetMode, m.SettingsIntranetModeDescription)
 	row(settingsSecurity, m.SettingsVault, m.SettingsVaultEmpty)
 
 	row(settingsBackup, tools.BackupExportRow, tools.BackupExportDescription)
@@ -411,7 +416,6 @@ func (state *State) eachSettingsEntry(add func(settingsEntry)) {
 
 	row(settingsAssistant, ai.ProvidersTitle, ai.Description)
 	row(settingsAssistant, ai.ModelsTitle, "")
-<<<<<<< HEAD
 	row(settingsAssistant, ai.AutoRun, ai.AutoRunDesc)
 	row(settingsAssistant, ai.MaxSteps, ai.MaxStepsDesc)
 	row(settingsAssistant, ai.TargetLimit, ai.TargetLimitDesc)
@@ -420,20 +424,14 @@ func (state *State) eachSettingsEntry(add func(settingsEntry)) {
 	row(settingsAssistant, ai.Redact, ai.RedactDesc)
 	row(settingsAssistant, ai.History, ai.HistoryDesc)
 	row(settingsAssistant, ai.ClearHistory, ai.ClearHistoryDesc)
-=======
 	group(settingsAssistant, ai.BehaviourTitle, ai.AutoRun, ai.AutoRunDesc)
 	group(settingsAssistant, ai.BehaviourTitle, ai.MaxSteps, ai.MaxStepsDesc)
 	group(settingsAssistant, ai.BehaviourTitle, ai.ContextLines, ai.ContextLinesDesc)
-<<<<<<< HEAD
 	group(settingsAssistant, ai.BehaviourTitle, ai.SendKey, "")
 	group(settingsAssistant, ai.BehaviourTitle, ai.CLITimeout, ai.CLITimeoutDesc)
-=======
-	group(settingsAssistant, ai.BehaviourTitle, ai.CLITimeout, ai.CLITimeoutDesc)
->>>>>>> a6621e2b (feat(ai): add a Net CLI timeout setting to assistant behaviour)
 	group(settingsAssistant, ai.BehaviourTitle, ai.Redact, ai.RedactDesc)
 	group(settingsAssistant, ai.BehaviourTitle, ai.History, ai.HistoryDesc)
 	group(settingsAssistant, ai.BehaviourTitle, ai.ClearHistory, ai.ClearHistoryDesc)
->>>>>>> a388f36d (feat(ai): add a Net CLI timeout setting to assistant behaviour)
 
 	row(settingsMCP, ai.MCPEnable, ai.MCPEnableDesc)
 	group(settingsMCP, ai.MCPHTTPTitle, ai.MCPHTTPTitle, ai.MCPHTTPDescription)
@@ -471,13 +469,15 @@ func (state *State) eachSettingsEntry(add func(settingsEntry)) {
 	row(settingsAbout, tools.GeneralUpdateSource, tools.GeneralUpdateSourceDescription)
 	row(settingsAbout, tools.GeneralUpdateStartup, tools.GeneralUpdateStartupDescription)
 	row(settingsAbout, tools.GeneralUpdate, tools.GeneralUpdateDescription)
+	group(settingsAbout, about.InfoTitle, about.ForkNotice, "")
 	row(settingsAbout, about.QQ, about.QQDescription)
 	row(settingsAbout, about.WeChat, about.WeChatDescription)
-	row(settingsAbout, about.Discord, "")
-	row(settingsAbout, about.Issues, "")
-	row(settingsAbout, about.Repo, "")
-	row(settingsAbout, about.Docs, "")
-	row(settingsAbout, about.Viva, "")
+	row(settingsAbout, about.Discord, about.DiscordDescription)
+	row(settingsAbout, about.Issues, about.IssuesDescription)
+	row(settingsAbout, about.Repo, about.RepoDescription)
+	row(settingsAbout, about.Docs, about.DocsDescription)
+	row(settingsAbout, about.Fork, about.ForkDescription)
+	row(settingsAbout, about.Viva, about.VivaDescription)
 }
 
 // previewSettingsResult moves the page to a result without leaving the search:
