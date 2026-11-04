@@ -529,6 +529,9 @@ func serialLineBaud(line string) string {
 	if len(fields) == 0 {
 		return ""
 	}
+	if strings.EqualFold(fields[0], serial.AutoBaudKeyword) {
+		return serial.AutoBaudKeyword
+	}
 	rate, err := strconv.Atoi(fields[0])
 	if err != nil || rate < 50 || rate > serial.MaxBaud {
 		return ""
@@ -539,8 +542,9 @@ func serialLineBaud(line string) string {
 // baudChoices includes the current rate so a custom value stays visible in the
 // select, and ends with the action to edit the line's rate directly.
 func baudChoices(choices []string, current string) []string {
+	choices = append(choices, serial.AutoBaudKeyword)
 	choices = append(choices, serialBaudPresets[:]...)
-	if current != "" && !slices.Contains(serialBaudPresets[:], current) {
+	if current != "" && current != serial.AutoBaudKeyword && !slices.Contains(serialBaudPresets[:], current) {
 		choices = append(choices, current)
 	}
 	return append(choices, customSerialBaud)
@@ -559,6 +563,9 @@ func (state *State) declareHostBaudSelect(parent ui.Box, rowHeight float32) {
 			form.baudBox = ui.Select(&form.baudChoice, form.baudChoices, func(choice string) string {
 				if choice == customSerialBaud {
 					return tools.FieldCustomBaudRate
+				}
+				if choice == serial.AutoBaudKeyword {
+					return tools.SerialBaudAuto
 				}
 				return choice
 			}).Label(tools.FieldBaudRates).Placeholder("…")
@@ -806,6 +813,7 @@ func (state *State) clickHostProtocol(id gfx.ID) bool {
 		editor.agentAccessChanged = true
 	case state.clickHostAuthentication(id):
 	case state.clickHostCredential(id):
+	case state.clickExecChoice(id):
 	case state.clickHostColor(id):
 	case id == hitDialogAppendTOTP:
 		editor.appendTOTP = !editor.appendTOTP
@@ -900,6 +908,12 @@ func (state *State) hostFormHeight() float32 {
 		// The jump route row sits under the proxy row: SSH hosts and remote
 		// desktops are both reached through one.
 		height += hostFormRowHeight
+	}
+	if execPaintable(state.editor.protocol) {
+		height += hostFormRowHeight
+		if state.editor.execChoice == execChoiceCLI {
+			height += hostFormRowHeight // the platform list
+		}
 	}
 	if state.hostErrorInBody() {
 		height += 32 + 38
