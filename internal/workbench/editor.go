@@ -197,6 +197,17 @@ type hostEditor struct {
 	resolutionCustom text.Editor
 	// desktopScale is the remote interface scale choice of an RDP host.
 	desktopScale desktopScale
+	// execChoice is the "Command execution" choice: follow the transport's
+	// default, or pin the shell capture or the network CLI. cliPlatform indexes
+	// the platform list and matters only for the network CLI.
+	execChoice execChoice
+	// cliPlatform is the chosen network CLI platform and cliPlatformOpen its
+	// list being open. cliPlatformSaved is the id the edited host carries: when
+	// its table is not loaded it is appended to the choice list, so an edit
+	// cannot silently turn the saved platform into automatic detection.
+	cliPlatform      int
+	cliPlatformOpen  bool
+	cliPlatformSaved string
 	// ports are the serial ports found when the picker was last opened.
 	ports []serial.Port
 	// adbDevices is the last explicit adb discovery result. Discovery is
@@ -551,6 +562,10 @@ func (editor *hostEditor) load(host Host) {
 	editor.localStart, editor.remoteStart = text.Editor{}, text.Editor{}
 	editor.localStart.Insert(host.SFTPLocalStart)
 	editor.remoteStart.Insert(host.SFTPRemoteStart)
+	editor.execChoice = execChoiceFor(host.ExecMode)
+	editor.cliPlatformSaved = host.CLIPlatform
+	editor.cliPlatform = platformIndexFor(editor.platformIDs(), host.CLIPlatform)
+	editor.cliPlatformOpen = false
 	editor.advancedOpen = host.isSSH() && (host.Algo != nil || host.ForwardX11 || host.AgentForward || host.interactiveOnly() || host.NoHistory || host.AutoRecord || host.IdentitiesOnly || host.LoginCommand != "" || host.LoginPrompt != "" || host.SetEnv != "" || host.LoginCommandPolicy != loginFailureStop)
 	if idleKeepAliveProtocol(host.Protocol) && (host.IdleKeepAlive > 0 || host.IdleInput != idleInputProtocolDefault) {
 		editor.advancedOpen = true
@@ -750,6 +765,15 @@ func (editor *hostEditor) host(id uint32) Host {
 		editor.protocol == protocolSSH && editor.auth.usesPassword() {
 		host.Credential = editor.credential
 	}
+	if execPaintable(editor.protocol) {
+		host.ExecMode = savedExecMode(editor.execChoice)
+		ids := editor.platformIDs()
+		// The empty id means automatic detection; "generic" is a real choice
+		// now, so it is saved as itself instead of disappearing into empty. A
+		// saved id whose table is not loaded keeps its spelling.
+		host.CLIPlatform = ids[min(editor.cliPlatform, len(ids)-1)]
+		host.platformDetected = false
+	}
 	host.normalizeEndpoint()
 	if host.Label == "" {
 		host.Label = autoHostLabel(host)
@@ -800,6 +824,7 @@ func (editor *hostEditor) reset() {
 	editor.interactiveOnly, editor.deviceConsole = false, false
 	editor.agentAccess = false
 	editor.agentAccessChanged = false
+	editor.execChoice, editor.cliPlatform, editor.cliPlatformOpen, editor.cliPlatformSaved = execChoiceAuto, 0, false, ""
 	editor.proxy, editor.proxyPassword = nil, ""
 	editor.advancedOpen = false
 	editor.startFoldersOpen = false
@@ -844,13 +869,19 @@ func (editor *hostEditor) protocolPort(protocol hostProtocol) uint16 {
 // keeping the frame the line names. A line that does not parse keeps what
 // follows its first word, so mistyping the rate does not cost the frame.
 func (editor *hostEditor) chooseBaud(baud string) {
-	rate, err := strconv.Atoi(baud)
-	if err != nil {
-		return
+	var targetBaud int32
+	if strings.EqualFold(baud, serial.AutoBaudKeyword) {
+		targetBaud = serial.AutoBaud
+	} else {
+		rate, err := strconv.Atoi(baud)
+		if err != nil {
+			return
+		}
+		targetBaud = int32(rate)
 	}
 	line := editor.value(fieldPort)
 	if settings, err := serial.ParseLine(line, editor.flow); err == nil {
-		settings.Baud = int32(rate)
+		settings.Baud = targetBaud
 		line = settings.String()
 	} else if fields := strings.FieldsFunc(line, serialLineSeparator); len(fields) > 1 {
 		line = baud + " " + strings.Join(fields[1:], " ")
