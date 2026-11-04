@@ -11,6 +11,8 @@ import (
 	"motty/internal/ai/capture"
 	"motty/internal/ai/gate"
 	"motty/internal/ai/tools"
+	"motty/internal/charset"
+	"motty/internal/netcli"
 	"motty/internal/shellkind"
 )
 
@@ -18,9 +20,22 @@ import (
 // waiting to see finish. A terminal has at most one.
 type aiExec struct {
 	t    *terminal
-	tap  *capture.Tap
+	tap  execTap
+	cli  *netcli.Tap          // the network CLI collector; nil on the shell path
 	done chan gate.ExecResult // buffered; receives exactly once
 	job  *aiJob               // set for a background command nobody is waiting on
+	// cliWait is a network CLI command's smallest wait (see effectiveWait);
+	// zero on the shell path, which keeps the call's own timeout.
+	cliWait time.Duration
+	// confirm is the quiet-window timer behind a candidate prompt (see
+	// netcli.Tap.Pending); nil while the shell path runs or output keeps
+	// arriving.
+	confirm *time.Timer
+	// confirmGen counts every quiet window armed or retracted for this
+	// command. A timer that already fired leaves its callback queued; the
+	// generation tells that stale callback the window it was armed for is
+	// gone, so it cannot confirm a newer candidate early.
+	confirmGen int
 	// A device console has no completion marker. The prompt seen before the
 	// command is the signal: once it is drawn again on a later line, the command
 	// has returned.
@@ -47,6 +62,66 @@ const (
 	// ends cannot feed one command forever.
 	maxConsolePages = 500
 )
+
+// execTap is the per-command collector the pump feeds shell output through: it
+// filters what the terminal shows and reports the command's output and how it
+// ended. The shell capture, the device console and the network CLI collector
+// all satisfy it.
+type execTap interface {
+	Feed(p []byte) (display []byte, done bool)
+	// Abort releases what the collector still holds back from the display, so
+	// the terminal keeps everything after the wait ended.
+	Abort() (display []byte)
+	Result() gate.ExecResult
+}
+
+// shellTap adapts the POSIX capture Tap; the displayed bytes and the recorded
+// output are the shell path's own, unchanged.
+type shellTap struct{ tap *capture.Tap }
+
+func (s shellTap) Feed(p []byte) ([]byte, bool) { return s.tap.Feed(p) }
+
+func (s shellTap) Abort() []byte { return s.tap.Abort() }
+
+func (s shellTap) Result() gate.ExecResult {
+	r := s.tap.Result()
+	return gate.ExecResult{Output: r.Output, ExitCode: r.ExitCode, Truncated: r.Truncated, Retained: r.Retained, RetainLost: r.RetainLost, ExitKnown: true}
+}
+
+// consoleTap adapts the Telnet/serial device-console capture: the command is
+// typed exactly as given and the prompt's return completes it. There is no
+// exit status, which the negative code the tap reports says.
+type consoleTap struct{ tap *capture.Tap }
+
+func (c consoleTap) Feed(p []byte) ([]byte, bool) { return c.tap.Feed(p) }
+
+func (c consoleTap) Abort() []byte { return c.tap.Abort() }
+
+func (c consoleTap) Result() gate.ExecResult {
+	r := c.tap.Result()
+	return gate.ExecResult{Output: r.Output, ExitCode: r.ExitCode, Truncated: r.Truncated, Retained: r.Retained, RetainLost: r.RetainLost, ExitKnown: r.ExitCode >= 0}
+}
+
+// cliTap adapts the network CLI collector: everything the device sent is shown
+// unchanged, and the result carries completion instead of an exit status.
+type cliTap struct{ tap *netcli.Tap }
+
+func (c cliTap) Feed(p []byte) ([]byte, bool) { return p, c.tap.Feed(p) }
+
+func (cliTap) Abort() []byte { return nil }
+
+func (c cliTap) Result() gate.ExecResult {
+	r := c.tap.Result()
+	return gate.ExecResult{
+		Output:    r.Output,
+		Truncated: r.Truncated,
+		TimedOut:  r.Status == netcli.StatusTimeout,
+		ExitKnown: false,
+		Status:    r.Status.String(),
+		CLIError:  r.CLIError,
+		PagerSeen: r.PagerSeen,
+	}
+}
 
 // execEnd is why a command stopped being the one the assistant waits on.
 type execEnd uint8
@@ -108,7 +183,9 @@ func (t *terminal) shellKind() shellkind.Kind {
 	return shellkind.Unknown
 }
 
-// beginExec types the command into the session's terminal. Window thread.
+// beginExec types the command into the session's terminal. Window thread. The
+// session's execution mode picks the backend: a shell gets the capture wrapper
+// typed for its family, a network device gets its raw command line.
 func (state *State) beginExec(args tools.TerminalExecArgs) (*aiExec, error) {
 	session, err := state.aiSession(args.Session)
 	if err != nil {
@@ -124,6 +201,57 @@ func (state *State) beginExec(args tools.TerminalExecArgs) (*aiExec, error) {
 	if t.exec != nil {
 		return nil, errExecBusy
 	}
+	var exec *aiExec
+	var send []byte
+	if session.sessionExecMode() == cliMode {
+		if exec, send, err = beginCLIExec(session, t, args, cliWaitFloor(state.ai.settings.cliTimeoutSeconds)); err != nil {
+			return nil, err
+		}
+	} else {
+		exec, send, err = beginShellExec(t, args)
+		if err != nil {
+			return nil, err
+		}
+	}
+	t.exec = exec
+	if t.aiRows == nil {
+		t.aiRows = map[uint64]struct{}{}
+	}
+	// The block starts at the command's line: everything above it is the
+	// user's own output, on the screen before the assistant ran, and none of
+	// it carries the mark. markAIBlock counts from aiFront within the buffer
+	// generation the command began in.
+	t.aiFront = t.cursorLine()
+	t.aiGeneration = t.screen.BufferGeneration()
+	// The prompt row is where the assistant's command will be shown, so mark it
+	// before the shell echoes anything. A line ID survives scrolling. A row
+	// never written to has no ID yet; marking the zero ID would claim every
+	// empty line on the screen.
+	line := t.screen.Row(t.screen.Cursor().Y).ID
+	if line != 0 {
+		t.aiRows[line] = struct{}{}
+	}
+	// A CLI command is typed as the device expects it and the terminal shows
+	// exactly that, so it goes into the session's recording like a user's own
+	// input; the shell wrapper never does.
+	sender := t.sendAssistant
+	if exec.cli != nil {
+		sender = t.sendCLI
+	}
+	if !sender(send) {
+		if line != 0 {
+			delete(t.aiRows, line)
+		}
+		t.exec = nil
+		return nil, errExecRefuse
+	}
+	return t.exec, nil
+}
+
+// beginShellExec builds the shell capture for one command, typed for the
+// shell's family: the wrapped bytes are typed into the shell, and the tap
+// hides the wrapper's echo and waits for the marker.
+func beginShellExec(t *terminal, args tools.TerminalExecArgs) (*aiExec, []byte, error) {
 	kind := t.shellKind()
 	nonce := ""
 	consolePrompt := ""
@@ -133,14 +261,14 @@ func (state *State) beginExec(args tools.TerminalExecArgs) (*aiExec, error) {
 		t.screen.ScrollToBottom()
 		consolePrompt = t.consolePrompt()
 		if consolePrompt == "" {
-			return nil, errNoConsolePrompt
+			return nil, nil, errNoConsolePrompt
 		}
 	} else {
 		nonce = capture.NewNonce()
 	}
 	wrapped, err := capture.WrapFor(kind, args.Command, nonce)
 	if err != nil {
-		return nil, err
+		return nil, nil, err
 	}
 	tap := capture.NewTap(nonce, maxExecOutput)
 	if kind == shellkind.Console {
@@ -160,28 +288,15 @@ func (state *State) beginExec(args tools.TerminalExecArgs) (*aiExec, error) {
 	if kind != shellkind.PowerShell && kind != shellkind.Console {
 		tap.SetDisplay(capture.DisplayCommandFor(kind, args.Command))
 	}
-	// The prompt row is where the assistant's command will be shown, so mark it
-	// before the shell echoes anything, and let the block continue from its line
-	// number. A line ID survives scrolling.
-	line := t.screen.Row(t.screen.Cursor().Y).ID
-	t.exec = &aiExec{
-		t: t, tap: tap, done: make(chan gate.ExecResult, 1),
-		consolePrompt: consolePrompt, consoleRow: line,
+	if kind == shellkind.Console {
+		// The console command is typed exactly as given, and the prompt seen
+		// before it is the only completion signal a device gives.
+		return &aiExec{
+			t: t, tap: consoleTap{tap}, done: make(chan gate.ExecResult, 1),
+			consolePrompt: consolePrompt, consoleRow: t.screen.Row(t.screen.Cursor().Y).ID,
+		}, wrapped, nil
 	}
-	if t.aiRows == nil {
-		t.aiRows = map[uint64]struct{}{}
-	}
-	if line != 0 {
-		t.aiRows[line] = struct{}{}
-	}
-	t.aiFront = t.cursorLine()
-	t.aiGeneration = t.screen.BufferGeneration()
-	if !t.sendAssistant(wrapped) {
-		delete(t.aiRows, line)
-		t.exec = nil
-		return nil, errExecRefuse
-	}
-	return t.exec, nil
+	return &aiExec{t: t, tap: shellTap{tap}, done: make(chan gate.ExecResult, 1)}, wrapped, nil
 }
 
 // cursorLine is the number of the screen line the cursor is on, in the numbering
@@ -368,8 +483,80 @@ func (t *terminal) endConsoleExec(prompt string) {
 	if exec == nil {
 		return
 	}
-	exec.tap.FinishConsole(prompt, -1)
+	if console, ok := exec.tap.(consoleTap); ok {
+		console.tap.FinishConsole(prompt, -1)
+	}
 	t.finishExec(endMarker)
+
+}
+
+// captureTap pulls the concrete capture out of a shell or console collector;
+// a network CLI command has none.
+func captureTap(t execTap) *capture.Tap {
+	switch tap := t.(type) {
+	case shellTap:
+		return tap.tap
+	case consoleTap:
+		return tap.tap
+	}
+	return nil
+}
+
+// cliQuiet is how long a device must have stopped sending before a candidate
+// prompt counts as the command's end (see netcli.Tap.Pending).
+const cliQuiet = 400 * time.Millisecond
+
+// watchCLIExec arms the quiet-window confirmation of a network CLI command
+// after each output chunk: a candidate prompt is confirmed only once the
+// device has stayed silent for cliQuiet, and retracted by any output in
+// between. Window thread.
+func (state *State) watchCLIExec(t *terminal) {
+	exec := t.exec
+	if exec == nil || exec.cli == nil {
+		return
+	}
+	switch {
+	case !exec.cli.Pending():
+		exec.confirmGen++
+		if exec.confirm != nil {
+			exec.confirm.Stop()
+			exec.confirm = nil
+		}
+	case exec.confirm != nil:
+		// The candidate may be a different one than the timer was armed for,
+		// so the window starts over under a new generation.
+		exec.confirmGen++
+		exec.confirm.Reset(cliQuiet)
+	default:
+		exec.confirmGen++
+		generation := exec.confirmGen
+		exec.confirm = time.AfterFunc(cliQuiet, func() {
+			state.aiPost(func(*State) {
+				if t.exec == exec && exec.confirmGen == generation && exec.cli.Confirm() {
+					t.endConfirmed(exec)
+				}
+			})
+		})
+	}
+}
+
+// endConfirmed completes a network CLI command whose quiet window passed.
+func (t *terminal) endConfirmed(exec *aiExec) {
+	if t.exec != exec {
+		return
+	}
+	t.exec = nil
+	exec.confirmGen++
+	if exec.confirm != nil {
+		exec.confirm.Stop()
+		exec.confirm = nil
+	}
+	// The shell path finishes inside the pump, which marks the block right
+	// after; this path ends on a timer, so it closes the mark itself.
+	t.markAIBlock(true)
+	result := exec.tap.Result()
+	result.Output = t.utf8ExecOutput(result.Output)
+	exec.done <- result
 }
 
 // advanceConsolePager answers a device pager's tail with a space so a paginated
@@ -412,7 +599,7 @@ func consolePagerTail(line string) bool {
 // command may still be running on the remote side then, so a shell gets an
 // interrupt to stop it; a device console does not, see finishExecShell.
 func (t *terminal) finishExec(end execEnd) {
-	t.finishExecShell(end, -1)
+	t.endExecAt(end, netcli.StatusCancelled, end == endTimeout, end == endTimeout || end == endStop, -1)
 }
 
 // endExecWithShell ends the running command because its shell went away. shellExit
@@ -420,11 +607,21 @@ func (t *terminal) finishExec(end execEnd) {
 // connection closed under it). The command runs in the user's interactive
 // shell, so a command that exits it, or fails under set -e, ends here.
 func (t *terminal) endExecWithShell(shellExit int) {
-	t.finishExecShell(endShell, shellExit)
+	t.endExecAt(endShell, netcli.StatusCancelled, false, false, shellExit)
 }
 
-func (t *terminal) finishExecShell(end execEnd, shellExit int) {
-	timedOut, interrupt := end == endTimeout, end == endTimeout || end == endStop
+// endExec is finishExec for the paths that know how a network CLI wait ended:
+// a connection that died under the command reports itself, and the shell
+// timeout wrapper. A shell command ignores the status; its result is its exit
+// code.
+func (t *terminal) endExec(cliStatus netcli.Status, timedOut, interrupt bool) {
+	t.endExecAt(endStop, cliStatus, timedOut, interrupt, -1)
+}
+
+// endExecAt is the one ending: it knows both why the wait ended and, for a
+// shell command, the execEnd the job record keeps. shellExit carries the
+// shell's own exit status for the SessionEnded report.
+func (t *terminal) endExecAt(end execEnd, cliStatus netcli.Status, timedOut, interrupt bool, shellExit int) {
 	exec := t.exec
 	if exec == nil {
 		return
@@ -434,24 +631,58 @@ func (t *terminal) finishExecShell(end execEnd, shellExit int) {
 		exec.consoleTimer.Stop()
 		exec.consoleTimer = nil
 	}
+	exec.confirmGen++
+	if exec.confirm != nil {
+		exec.confirm.Stop()
+		exec.confirm = nil
+	}
+	if exec.cli != nil {
+		// A network device gets no interrupt character from us: the same bytes
+		// mean different things to different CLIs, so a timed-out or cancelled
+		// wait ends quietly and says so, and the user's own Ctrl-C reaches the
+		// device through their typing.
+		status := cliStatus
+		if timedOut {
+			status = netcli.StatusTimeout
+		}
+		exec.cli.Abort(status)
+	}
 	if rest := exec.tap.Abort(); len(rest) > 0 {
 		t.writeRemote(rest, t.recordingNow())
 	}
 	result := exec.tap.Result()
+	result.Output = t.utf8ExecOutput(result.Output)
+	result.TimedOut = result.TimedOut || timedOut
 	// Ctrl-C is not a cancel on a device console: some devices step back a view
 	// and on the top-level view it closes the session. A timeout there reports
 	// itself without changing what the device is doing.
-	if interrupt && t.shell != nil && t.shellKind() != shellkind.Console {
+	if interrupt && exec.cli == nil && t.shell != nil && t.shellKind() != shellkind.Console {
 		t.sendProtocol([]byte{3})
+	}
+	if exec.cli != nil {
+		// The pump closes a shell block's mark itself; a CLI wait that ends
+		// here never sees the pump again.
+		t.markAIBlock(true)
 	}
 	if exec.job != nil {
 		exec.job.finish(end, result.ExitCode)
 	}
-	ended := gate.ExecResult{Output: result.Output, ExitCode: result.ExitCode, Truncated: result.Truncated, TimedOut: timedOut, Retained: result.Retained, RetainLost: result.RetainLost, ShellExitCode: -1}
+	result.ShellExitCode = -1
 	if end == endShell && !result.Done {
-		ended.SessionEnded, ended.ShellExitCode = true, shellExit
+		result.SessionEnded, result.ShellExitCode = true, shellExit
 	}
-	exec.done <- ended
+	exec.done <- result
+}
+
+// utf8ExecOutput turns the tap's cleaned bytes into UTF-8 with the session's
+// charset: the screen shows the device through this decoder, and the answer
+// the model reads has to be the same text. The tap watches raw bytes so it can
+// recognize prompts and pagers, so the conversion happens once, at the end.
+func (t *terminal) utf8ExecOutput(output string) string {
+	if t.encoding == "" || t.encoding == charset.UTF8 {
+		return output
+	}
+	return string(charset.NewDecoder(t.encoding).Append(nil, []byte(output)))
 }
 
 // userInterrupts reports whether keyboard input contains Ctrl-C, which ends the

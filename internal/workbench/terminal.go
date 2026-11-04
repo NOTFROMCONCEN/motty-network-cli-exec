@@ -22,6 +22,7 @@ import (
 	"motty/internal/charset"
 	"motty/internal/cmdhistory"
 	"motty/internal/i18n"
+	"motty/internal/netcli"
 	"motty/internal/sessionlog"
 	"motty/internal/shellkind"
 	"motty/internal/sshconn"
@@ -1455,6 +1456,12 @@ func (state *State) pumpFor(session *Session, budget time.Duration) {
 	default:
 	}
 	data := t.rx
+	if finished && t.exec != nil && t.exec.cli != nil {
+		// A network CLI command cannot finish without the device: end the wait
+		// now and say the connection closed, instead of running it to the shell
+		// timeout while nothing more can ever arrive.
+		t.endExec(netcli.StatusDisconnected, false, false)
+	}
 	wasExec := t.exec != nil
 	sliced := !finished && (!wasExec || hidden) && state.options.Invalidate != nil
 	started := time.Now()
@@ -1550,6 +1557,7 @@ func (state *State) applyOutput(session *Session, data []byte, wasExec bool) {
 	}
 	if wasExec && len(data) > 0 {
 		data = append(data[:0], t.feedExec(data)...)
+		state.watchCLIExec(t) // arm or retract the CLI quiet-window confirmation
 	}
 	if len(data) > 0 {
 		if !hidden {

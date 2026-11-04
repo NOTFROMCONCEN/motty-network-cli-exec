@@ -24,6 +24,7 @@ import (
 	"motty/internal/buildinfo"
 	"motty/internal/configstore"
 	"motty/internal/i18n"
+	"motty/internal/netcli"
 	"motty/internal/sftpclient"
 	"motty/internal/sshconn"
 	"motty/internal/vault"
@@ -114,6 +115,9 @@ func (options AgentOptions) withDefaults() AgentOptions {
 // agent is not served unrecorded.
 func ServeAgentMCP(ctx context.Context, in io.Reader, out io.Writer, options AgentOptions) error {
 	options = options.withDefaults()
+	if _, err := netcli.LoadFile(netcliPlatformPath(options.StatePath)); err != nil {
+		fmt.Fprintf(options.Log, "motty mcp-serve: network platform tables: %v\n", err)
+	}
 	catalog, err := readAgentCatalog(options.StatePath)
 	if err != nil {
 		return err
@@ -682,7 +686,11 @@ func (b *agentBackend) Sessions(context.Context) ([]gate.SessionInfo, error) {
 	for index, host := range listed {
 		sessions[index] = gate.SessionInfo{
 			ID: host.CatalogID, Title: host.Label, Ready: true,
-			Address: catalog.login(host) + "@" + host.Address + ":" + strconv.Itoa(int(host.Port)),
+			// Commands run on saved hosts over their own SSH exec channels:
+			// shell semantics, whatever the host's interactive execution mode
+			// is. There is no terminal and no device CLI here.
+			Address:  b.catalog.login(host) + "@" + host.Address + ":" + strconv.Itoa(int(host.Port)),
+			ExecMode: gate.ExecModeShell,
 		}
 	}
 	return sessions, nil
@@ -717,9 +725,9 @@ func (b *agentBackend) Exec(ctx context.Context, args tools.TerminalExecArgs) (g
 	output := strings.ToValidUTF8(string(result.Output), "�")
 	switch {
 	case err == nil:
-		return gate.ExecResult{Output: output, ExitCode: result.ExitCode, Truncated: result.Truncated}, nil
+		return gate.ExecResult{Output: output, ExitCode: result.ExitCode, Truncated: result.Truncated, ExitKnown: true}, nil
 	case ctx.Err() == nil && errors.Is(err, context.DeadlineExceeded):
-		return gate.ExecResult{Output: output, Truncated: result.Truncated, TimedOut: true}, nil
+		return gate.ExecResult{Output: output, Truncated: result.Truncated, TimedOut: true, ExitKnown: true}, nil
 	}
 	return gate.ExecResult{}, err
 }
