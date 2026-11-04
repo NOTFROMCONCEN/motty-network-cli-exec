@@ -6,6 +6,9 @@ type AboutMessages struct {
 	Title string // the settings category, and the page's title
 
 	Tagline string
+	// ForkNotice says this build is a third-party fork, not the official
+	// Motty, and that its updates come from the fork's own releases.
+	ForkNotice string
 
 	// The facts of the build. BuildUnavailable stands in for the commit when
 	// this copy was built without one.
@@ -44,6 +47,8 @@ type AboutMessages struct {
 	DocsDescription    string
 	// Viva is the desktop framework Motty is built on, listed with the project
 	// like the repository and the site.
+	Fork            string
+	ForkDescription string
 	Viva            string
 	VivaDescription string
 	Join            string
