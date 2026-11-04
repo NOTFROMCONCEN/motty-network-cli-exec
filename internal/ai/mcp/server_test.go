@@ -52,7 +52,7 @@ func (b *fakeBackend) Exec(ctx context.Context, a tools.TerminalExecArgs) (gate.
 		case <-b.execRelease:
 		}
 	}
-	return gate.ExecResult{Output: "out", ExitCode: 3}, nil
+	return gate.ExecResult{Output: "out", ExitCode: 3, ExitKnown: true}, nil
 }
 func (b *fakeBackend) Send(context.Context, tools.TerminalSendArgs) (int, error) {
 	return 0, errors.New("not used")
