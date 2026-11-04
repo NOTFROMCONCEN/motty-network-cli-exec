@@ -45,6 +45,10 @@ type AboutMessages struct {
 	RepoDescription    string
 	Docs               string
 	DocsDescription    string
+	// Fork is this fork's own repository: where this build's source and
+	// releases live, beside the framework's card on the About page.
+	Fork            string
+	ForkDescription string
 	// Viva is the desktop framework Motty is built on, listed with the project
 	// like the repository and the site.
 	Fork            string
