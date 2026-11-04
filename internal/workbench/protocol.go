@@ -17,6 +17,7 @@ import (
 	"motty/internal/charset"
 	"motty/internal/desktop"
 	"motty/internal/localshell"
+	"motty/internal/netcli"
 	"motty/internal/serial"
 	"motty/internal/sftpclient"
 	"motty/internal/sshconfig"
@@ -274,6 +275,13 @@ type savedTransport struct {
 	Transfer        string `json:"transfer,omitempty"`
 	SFTPLocalStart  string `json:"sftp_local_start,omitempty"`
 	SFTPRemoteStart string `json:"sftp_remote_start,omitempty"`
+	// ExecMode is "shell" or "network_cli" when the user pinned how AI-run
+	// commands are executed; empty follows the transport's default (Telnet and
+	// serial default to the network CLI, everything else to the shell).
+	ExecMode string `json:"exec_mode,omitempty"`
+	// CLIPlatform is the network CLI platform, a netcli id such as
+	// "generic"; empty is the generic table.
+	CLIPlatform string `json:"cli_platform,omitempty"`
 	// ViaSSH and Clipboard are a remote desktop host's (VNC or RDP): reached
 	// through an SSH connection to the same machine, and sharing the clipboard
 	// with the remote desktop. Console is an RDP host's: connect to the server's
@@ -341,7 +349,7 @@ func (host Host) transport() savedTransport {
 	}
 	switch host.Protocol {
 	case protocolTelnet:
-		transport.Protocol = "telnet"
+		transport.Protocol, transport.ExecMode, transport.CLIPlatform = "telnet", host.ExecMode, host.savedCLIPlatform()
 		if host.Backspace == backspaceCtrlH {
 			transport.Backspace = "ctrl-h"
 		}
@@ -380,6 +388,7 @@ func (host Host) transport() savedTransport {
 		if host.Backspace == backspaceCtrlH {
 			transport.Backspace = "ctrl-h"
 		}
+		transport.ExecMode, transport.CLIPlatform = host.ExecMode, host.savedCLIPlatform()
 		switch host.Line.Flow {
 		case serial.FlowHardware:
 			transport.Flow = "rtscts"
@@ -412,7 +421,14 @@ func (host Host) transport() savedTransport {
 	transport.LoginCommandPolicy = host.savedLoginCommandPolicy()
 	transport.LoginPrompt = host.LoginPrompt
 	transport.RemoteLogPaths = host.RemoteLogPaths
+	transport.ExecMode, transport.CLIPlatform = host.ExecMode, host.savedCLIPlatform()
 	return transport
+}
+
+// savedCLIPlatform is the state-file form of the platform. Empty means
+// automatic detection, "generic" means the user pinned the generic table.
+func (host Host) savedCLIPlatform() string {
+	return host.CLIPlatform
 }
 
 // applyTransport reads a saved transport into the host. It reports false for a
@@ -504,7 +520,8 @@ func (host *Host) applyTransport(transport savedTransport) bool {
 			host.Backspace = restoredBackspace(transport.Backspace)
 		}
 		host.SFTPLocalStart, host.SFTPRemoteStart = transport.SFTPLocalStart, transport.SFTPRemoteStart
-		return host.applyTransfer(transport.Transfer) && host.applyAlgo(transport.Algorithms, transport.AlgorithmList)
+		return host.applyTransfer(transport.Transfer) && host.applyAlgo(transport.Algorithms, transport.AlgorithmList) &&
+			host.applyExec(transport.ExecMode, transport.CLIPlatform)
 	case "telnet":
 		host.Protocol, host.Credential = protocolTelnet, ""
 		host.EnterCRLF = transport.EnterCRLF
@@ -564,6 +581,40 @@ func (host *Host) applyTransport(transport savedTransport) bool {
 		host.Backspace = restoredBackspace(transport.Backspace)
 	default:
 		return false
+	}
+	return host.applyExec(transport.ExecMode, transport.CLIPlatform)
+}
+
+// applyExec reads the saved execution setting. It reports false for a mode or
+// platform it does not know, so a damaged entry is dropped rather than guessed
+// at. A host without a terminal stream (VNC, RDP) has no such setting and
+// ignores it.
+func (host *Host) applyExec(mode, platform string) bool {
+	if host.Protocol == protocolVNC || host.Protocol == protocolRDP {
+		host.ExecMode, host.CLIPlatform = "", ""
+		return true
+	}
+	switch mode {
+	case "":
+		host.ExecMode = ""
+	case "shell", "network_cli":
+		host.ExecMode = mode
+	default:
+		return false
+	}
+	switch {
+	case platform == "":
+		host.CLIPlatform = ""
+	case platform == netcli.GenericID:
+		host.CLIPlatform = netcli.GenericID
+	default:
+		// A user platform file may be missing today and return tomorrow. Keep
+		// the id so the host is not dropped, and let Table fall back to generic
+		// until the table is loaded.
+		if !netcli.ValidID(platform) {
+			return false
+		}
+		host.CLIPlatform = platform
 	}
 	return true
 }
@@ -671,6 +722,13 @@ func openStream(ctx context.Context, request streamRequest) (Shell, error) {
 		}
 		return session, nil
 	case protocolSerial:
+		if host.Line.IsAutoBaud() {
+			session, err := serial.StartAuto(ctx, serial.Config{Device: host.Address, Settings: host.Line, Notify: request.Notify})
+			if err != nil {
+				return nil, err
+			}
+			return session, nil
+		}
 		session, err := serial.Start(ctx, serial.Config{Device: host.Address, Settings: host.Line, Notify: request.Notify})
 		if err != nil {
 			return nil, err
@@ -693,9 +751,12 @@ type streamConn struct {
 	notify func()
 	cancel context.CancelFunc
 
-	mu     sync.Mutex
-	status sshconn.Status
-	shell  Shell
+	mu            sync.Mutex
+	status        sshconn.Status
+	shell         Shell
+	serialLine    serial.Settings
+	serialMatched bool
+	hasSerialLine bool
 }
 
 // newStreamConn starts dialing host and returns at once.
@@ -732,6 +793,11 @@ func (conn *streamConn) run(ctx context.Context, open func(context.Context, stre
 		conn.status.Err = err
 	default:
 		conn.shell = shell
+		if reporter, ok := shell.(serialLineReporter); ok {
+			conn.serialLine = reporter.Line()
+			conn.serialMatched = reporter.AutoMatched()
+			conn.hasSerialLine = true
+		}
 		conn.status.Version++
 		conn.status.Phase = sshconn.PhaseConnected
 		conn.status.Method = conn.method
@@ -1038,6 +1104,17 @@ func (state *State) endpointShared(host Host, except ...uint32) bool {
 	return false
 }
 
+type serialLineReporter interface {
+	Line() serial.Settings
+	AutoMatched() bool
+}
+
+func (conn *streamConn) resolvedSerialLine() (serial.Settings, bool, bool) {
+	conn.mu.Lock()
+	defer conn.mu.Unlock()
+	return conn.serialLine, conn.serialMatched, conn.hasSerialLine
+}
+
 // sayStreamOpened writes the one line a Telnet or serial tab starts with: that
 // Telnet is not encrypted, or which port was opened at what line.
 func (state *State) sayStreamOpened(session *Session) {
@@ -1054,6 +1131,18 @@ func (state *State) sayStreamOpened(session *Session) {
 			session.term.say(sgrWarn, state.messages.Desktop.VNCPlaintext)
 		}
 	case protocolSerial:
+		if session.host.Line.IsAutoBaud() {
+			if sc, ok := session.conn.(*streamConn); ok {
+				if resolved, matched, has := sc.resolvedSerialLine(); has {
+					if matched {
+						session.term.say(sgrMuted, fmt.Sprintf(m.SerialAutoOpenedFmt, session.host.Address, lineText(resolved)))
+						return
+					}
+					session.term.say(sgrWarn, fmt.Sprintf(m.SerialAutoFallbackFmt, session.host.Address, lineText(resolved)))
+					return
+				}
+			}
+		}
 		session.term.say(sgrMuted, fmt.Sprintf(m.SerialOpenedFmt, session.host.Address, lineText(session.host.Line)))
 	}
 }
