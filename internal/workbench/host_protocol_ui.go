@@ -482,6 +482,9 @@ func serialLineBaud(line string) string {
 	if len(fields) == 0 {
 		return ""
 	}
+	if strings.EqualFold(fields[0], serial.AutoBaudKeyword) {
+		return serial.AutoBaudKeyword
+	}
 	rate, err := strconv.Atoi(fields[0])
 	if err != nil || rate < 50 || rate > serial.MaxBaud {
 		return ""
@@ -489,11 +492,13 @@ func serialLineBaud(line string) string {
 	return strconv.Itoa(rate)
 }
 
-// baudChoices lists the common rates and, at the end, the rate the line holds
-// when it is not one of them: a select shows its value only among its choices.
+// baudChoices lists the auto-probe option, the common rates and, at the end,
+// the rate the line holds when it is not one of them: a select shows its value
+// only among its choices.
 func baudChoices(choices []string, current string) []string {
+	choices = append(choices, serial.AutoBaudKeyword)
 	choices = append(choices, serialBaudPresets[:]...)
-	if current != "" && !slices.Contains(serialBaudPresets[:], current) {
+	if current != "" && current != serial.AutoBaudKeyword && !slices.Contains(serialBaudPresets[:], current) {
 		choices = append(choices, current)
 	}
 	return choices
@@ -507,9 +512,15 @@ func (state *State) declareHostBaudSelect(c ui.C, parent ui.Box, rowHeight float
 	form.baudChoice = serialLineBaud(editor.value(fieldPort))
 	form.baudChoices = baudChoices(form.baudChoices[:0], form.baudChoice)
 	label := state.messages.Tools.FieldBaudRates
+	autoLabel := state.messages.Tools.SerialBaudAuto
 	parent.Children(func() {
 		ui.FormField(c, &form.baudField, "").FillWidth().Height(rowHeight).Children(func() {
-			form.baudBox = ui.Select(c, &form.baudChoice, form.baudChoices, nil).
+			form.baudBox = ui.Select(c, &form.baudChoice, form.baudChoices, func(choice string) string {
+				if choice == serial.AutoBaudKeyword {
+					return autoLabel
+				}
+				return choice
+			}).
 				Label(label).Placeholder("…")
 			if form.baudBox.Changed() {
 				editor.chooseBaud(form.baudChoice)
@@ -668,6 +679,7 @@ func (state *State) clickHostProtocol(id gfx.ID) bool {
 		editor.agentAccessChanged = true
 	case state.clickHostAuthentication(id):
 	case state.clickHostCredential(id):
+	case state.clickExecChoice(id):
 	case state.clickHostColor(id):
 	case id == hitDialogOTPRemove:
 		editor.otpRemove = !editor.otpRemove
@@ -758,6 +770,12 @@ func (state *State) hostFormHeight() float32 {
 		// The jump route row sits under the proxy row: SSH hosts and remote
 		// desktops are both reached through one.
 		height += hostFormRowHeight
+	}
+	if execPaintable(state.editor.protocol) {
+		height += hostFormRowHeight
+		if state.editor.execChoice == execChoiceCLI {
+			height += hostFormRowHeight // the platform list
+		}
 	}
 	if state.hostErrorInBody() {
 		height += 32 + 38

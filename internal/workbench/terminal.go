@@ -22,6 +22,7 @@ import (
 	"motty/internal/charset"
 	"motty/internal/cmdhistory"
 	"motty/internal/i18n"
+	"motty/internal/netcli"
 	"motty/internal/sessionlog"
 	"motty/internal/shellkind"
 	"motty/internal/sshconn"
@@ -206,6 +207,7 @@ type terminal struct {
 	// preedit is the input-method composition, shown at the cursor.
 	preedit      app.TextState
 	inputGuard   terminalInputGuard
+	typedLine    string
 	input        app.TextInput // reused, so resolving the text input allocates nothing
 	cache        rowCache
 	logicalRows  []term.Row
@@ -312,6 +314,9 @@ type terminal struct {
 	// promptWait is closed when the shell next shows a prompt, for a stop that
 	// reports whether the terminal came back.
 	promptWait chan struct{}
+	// platformProbe notices a device banner and prompt after the output goes
+	// quiet; see platform_detect.go. Runtime only.
+	platformProbe platformProbe
 	// aiRows holds the screen line IDs whose command was started by the
 	// assistant. The line ID survives scrolling and resizing, so its gutter mark
 	// stays with the command in scrollback.
@@ -1481,6 +1486,12 @@ func (state *State) pumpFor(session *Session, budget time.Duration) {
 	default:
 	}
 	data := t.rx
+	if finished && t.exec != nil && t.exec.cli != nil {
+		// A network CLI command cannot finish without the device: end the wait
+		// now and say the connection closed, instead of running it to the shell
+		// timeout while nothing more can ever arrive.
+		t.endExec(netcli.StatusDisconnected, false, false)
+	}
 	// A command still waiting for a clean prompt has typed nothing: what the shell
 	// prints meanwhile is the user's own, not the command's output.
 	wasExec := t.exec != nil && t.exec.sent
@@ -1499,6 +1510,13 @@ func (state *State) pumpFor(session *Session, budget time.Duration) {
 		if !sliced || time.Since(started) >= budget {
 			break
 		}
+
+		state.notePasswordPrompt(session)
+		t.login.output(state.now())
+		state.goLive(session)
+		if state.platformDetectEligible(session) && platformPromptCandidate(session) {
+			t.platformProbe.output(state.now())
+		}
 	}
 	// The output log reaches the disk once per pump pass, outside the per-chunk
 	// loop, so a slow drive, network share or FUSE mount costs this pass one
@@ -1506,6 +1524,9 @@ func (state *State) pumpFor(session *Session, budget time.Duration) {
 	state.flushTerminalOutputLog(t)
 	if !hidden && (state.autofillRules.armed || state.passwordAssistOn() || t.loginPassword.open) {
 		state.scanAutofill(session)
+	}
+	if !finished {
+		state.scanPlatform(session)
 	}
 	switch {
 	case consumed < len(data):
@@ -1578,6 +1599,7 @@ func (state *State) applyOutput(session *Session, data []byte, wasExec bool) {
 	}
 	if wasExec && len(data) > 0 {
 		data = append(data[:0], t.feedExec(data)...)
+		state.watchCLIExec(t) // arm or retract the CLI quiet-window confirmation
 	}
 	if len(data) > 0 {
 		if !hidden {
@@ -1672,7 +1694,7 @@ func (state *State) shellEnded(session *Session) {
 	t.pasteQueue = terminalPasteQueue{}
 	t.prediction.reset()
 	t.preedit = app.TextState{}
-	if state.modal == modalPasteReview && state.modalSession == session.ID {
+	if (state.modal == modalPasteReview || state.modal == modalCutoverGuard) && state.modalSession == session.ID {
 		state.closeModal()
 	}
 	if t.told < toldEnded {
@@ -2237,10 +2259,14 @@ func (state *State) terminalText(sessionID uint32, event app.TextEvent) app.Text
 		if state.reviewTerminalPaste(session, event.Text) {
 			return app.TextState{Redraw: true}
 		}
+		if state.reviewDangerousPaste(session, event.Text) {
+			return app.TextState{Redraw: true}
+		}
 		if state.guardTerminalText(session, event) {
 			return app.TextState{Redraw: true}
 		}
 		redraw = t.prediction.reset()
+		noteTypedLine(t, nil, true)
 		state.typed(session, term.EncodePaste(event.Text, t.screen.Modes().BracketedPaste))
 	case app.TextPasteNoText:
 		if state.modal != modalTerminalInput && state.pasteClipboardImage(session) {
@@ -2477,6 +2503,9 @@ func (state *State) terminalKey(session *Session, event gfx.KeyEvent) gfx.EventR
 			predictionChanged = t.prediction.seal()
 		} else {
 			predictionChanged = t.prediction.reset()
+		}
+		if state.interceptBroadcastEnter(session, bytes, logical, win32Key) {
+			return gfx.EventResult{Handled: true, Repaint: true}
 		}
 		if win32Key {
 			state.typedWin32Key(session, bytes, logical, true)

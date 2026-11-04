@@ -51,6 +51,7 @@ func aiSessionInfo(session *Session) gate.SessionInfo {
 		return info
 	}
 	info.Ready = session.term != nil && session.term.shell != nil && session.term.live && !session.term.ended
+	info.ExecMode, info.Platform = session.execModeName(), session.cliPlatformName()
 	return info
 }
 
