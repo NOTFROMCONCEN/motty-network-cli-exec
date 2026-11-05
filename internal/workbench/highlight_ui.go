@@ -19,6 +19,7 @@ import (
 	"github.com/vivaui/viva/keymap"
 	"github.com/vivaui/viva/text"
 	"github.com/vivaui/viva/ui"
+	"motty/internal/logcolor"
 )
 
 // Keyword highlighting. The highlight package finds the words; this file keeps
@@ -44,66 +45,26 @@ type highlightRule struct {
 	Preset string
 }
 
-// sameMatch reports whether two rules find the same text the same way: a
-// second such rule of the user's would never color anything, and the saved
-// file names a rule of the user's by exactly these.
-func (rule highlightRule) sameMatch(other highlightRule) bool {
-	return rule.Pattern == other.Pattern && rule.Regex == other.Regex && rule.CaseSensitive == other.CaseSensitive
-}
-
-// presetHighlightRule is a preset as it ships.
-func presetHighlightRule(preset highlight.Preset) highlightRule {
-	return highlightRule{
-		Pattern: preset.Rule.Pattern, Regex: preset.Rule.Regex, CaseSensitive: preset.Rule.CaseSensitive,
-		Color: preset.Rule.Color, Preset: preset.ID,
-	}
-}
-
-// defaultHighlightRules are the presets in their shipped order: the list of a
-// computer where nothing was changed.
-func defaultHighlightRules() []highlightRule {
-	presets := highlight.Presets()
-	rules := make([]highlightRule, len(presets))
-	for index, preset := range presets {
-		rules[index] = presetHighlightRule(preset)
-	}
-	return rules
-}
-
-// patternEdited reports whether a preset's pattern is no longer the shipped one.
-// An unedited preset is compiled from the package's own rule, which carries the
-// matcher that avoids regular expressions.
-func (rule highlightRule) patternEdited(preset highlight.Preset) bool {
-	return !rule.sameMatch(presetHighlightRule(preset))
-}
-
-// compiled is the rule the highlight package runs for this one.
-func (rule highlightRule) compiled() highlight.Rule {
-	if preset, ok := highlight.PresetByID(rule.Preset); ok && !rule.patternEdited(preset) {
-		shipped := preset.Rule
-		shipped.Color = rule.Color
-		return shipped
-	}
-	return highlight.Rule{Pattern: rule.Pattern, Regex: rule.Regex, CaseSensitive: rule.CaseSensitive, Color: rule.Color}
-}
-
-// maxCustomHighlightRules leaves room for the presets under the package's own
-// limit.
-var maxCustomHighlightRules = highlight.MaxRules - len(highlight.Presets())
+// maxCustomHighlightRules leaves room for the shipped presets and the logcolor
+// library under the package's own limit. New rules and imports stop here.
+var maxCustomHighlightRules = highlight.MaxRules - len(highlight.Presets()) - logcolor.RuleCount
 
 // highlightUiHits is the place of the controls this file paints.
 var highlightUiHits = tree.Feature("highlight-ui")
 
 var (
-	hitSettingsHighlightToggle = tree.ID(highlightUiHits, "settings-highlight")
-	hitHighlightName           = tree.ID(highlightUiHits, "highlight-name")
-	hitHighlightPattern        = tree.ID(highlightUiHits, "highlight-pattern")
-	hitHighlightRegex          = tree.ID(highlightUiHits, "highlight-regex")
-	hitHighlightCase           = tree.ID(highlightUiHits, "highlight-case")
-	hitHighlightSubmit         = tree.ID(highlightUiHits, "highlight-submit")
-	hitHighlightCancel         = tree.ID(highlightUiHits, "highlight-cancel")
-	hitHighlightClose          = tree.ID(highlightUiHits, "highlight-close")
-	hitHighlightReset          = tree.ID(highlightUiHits, "highlight-reset")
+	hitSettingsHighlightToggle  = tree.ID(highlightUiHits, "settings-highlight")
+	hitHighlightName            = tree.ID(highlightUiHits, "highlight-name")
+	hitSettingsHighlightBuiltin = tree.ID(highlightUiHits, "settings-highlight-builtin")
+	hitSettingsHighlightAdd     = tree.ID(highlightUiHits, "settings-highlight-add")
+	hitSettingsHighlightImport  = tree.ID(highlightUiHits, "settings-highlight-import")
+	hitHighlightPattern         = tree.ID(highlightUiHits, "highlight-pattern")
+	hitHighlightRegex           = tree.ID(highlightUiHits, "highlight-regex")
+	hitHighlightCase            = tree.ID(highlightUiHits, "highlight-case")
+	hitHighlightSubmit          = tree.ID(highlightUiHits, "highlight-submit")
+	hitHighlightCancel          = tree.ID(highlightUiHits, "highlight-cancel")
+	hitHighlightClose           = tree.ID(highlightUiHits, "highlight-close")
+	hitHighlightReset           = tree.ID(highlightUiHits, "highlight-reset")
 )
 
 var (
@@ -114,8 +75,9 @@ var (
 // highlightUI is the state of the rules and of the dialog that adds or edits
 // one.
 type highlightUI struct {
-	off   bool // zero value: the rules color the terminal
-	rules []highlightRule
+	off        bool // the fork starts it true: the eye ships off, nothing colors until asked
+	builtinOff bool // zero value: the logcolor device-log library colors too
+	rules      []highlightRule
 
 	name                 text.Editor
 	pattern              text.Editor
@@ -139,28 +101,23 @@ type highlightUI struct {
 }
 
 // recompileHighlights rebuilds the compiled rules after any change to them, and
-// with them the terminal's look, so every line is painted again.
+// with them the terminal's look, so every line is painted again. While the
+// master switch is off the compiled set stays empty, so no line is colored.
 func (state *State) recompileHighlights() {
 	var rules []highlight.Rule
 	if !state.highlighting.off {
-		rules = make([]highlight.Rule, 0, len(state.highlighting.rules))
+		rules = make([]highlight.Rule, 0, len(state.highlighting.rules)+logcolor.RuleCount)
 		for _, rule := range state.highlighting.rules {
 			if !rule.Off {
 				rules = append(rules, rule.compiled())
 			}
 		}
+		if !state.highlighting.builtinOff {
+			rules = append(rules, logcolor.Rules()...)
+		}
 	}
 	state.highlights = highlight.Compile(rules)
 	state.rebuildTerminalLook()
-}
-
-func (state *State) setHighlighting(on bool) bool {
-	if state.highlighting.off == !on {
-		return false
-	}
-	state.highlighting.off = !on
-	state.recompileHighlights()
-	return true
 }
 
 // customHighlightCount is how many of the rules are the user's own.
@@ -228,6 +185,28 @@ func (state *State) presetName(id string) string {
 		return m.HighlightPresetDateTime
 	}
 	return ""
+}
+
+// setHighlighting turns the coloring of terminal output on or off. The off
+// state keeps the output exactly as the device sent it, so the switch is off
+// until the user asks for color.
+func (state *State) setHighlighting(on bool) bool {
+	if state.highlighting.off == !on {
+		return false
+	}
+	state.highlighting.off = !on
+	state.recompileHighlights()
+	return true
+}
+
+// highlightHint is the window-bar tool's tip: it names the state a press of the
+// switch leads to, the way the theme button does.
+func (state *State) highlightHint() string {
+	if state.highlighting.off {
+		return state.messages.LabelHighlightingOn
+	}
+	return state.messages.LabelHighlightingOff
+
 }
 
 func (state *State) openHighlightDialog() {
@@ -669,6 +648,7 @@ func (state *State) paintHighlightSettings(page *settingsPage) {
 	m := state.messages.Tools
 	page.group(m.HighlightGroup, func() {
 		page.toggleRow(m.HighlightEnabled, m.HighlightEnabledDescription, !state.highlighting.off, hitSettingsHighlightToggle)
+		page.toggleRow(m.HighlightBuiltin, m.HighlightBuiltinDescription, !state.highlighting.builtinOff, hitSettingsHighlightBuiltin)
 		page.actionRow(m.HighlightRules, fmt.Sprintf(state.messages.RuleManagement.CountFmt, len(state.highlighting.rules)), false,
 			components.ButtonAction{ID: hitSettingsHighlightManage, Label: state.messages.RuleManagement.Manage, Variant: components.ButtonOutline})
 	})
@@ -682,7 +662,8 @@ func (state *State) paintHighlightSettings(page *settingsPage) {
 // that cannot be used (a pattern that no longer compiles, an unknown color or
 // preset, a second entry for one preset) is dropped rather than carried along.
 func (state *State) restoreHighlightRules(saved savedState) {
-	state.highlighting.off = saved.HighlightOff
+	// The eye ships off: a file that never turned it on keeps everything gray.
+	state.highlighting.off = !saved.HighlightEnabled
 	entries := slices.Clone(saved.Highlights)
 	slices.SortStableFunc(entries, func(left, right savedHighlight) int { return left.Order - right.Order })
 	type placed struct {
@@ -775,6 +756,7 @@ func cleanHighlightName(name string) string {
 // An entry that cannot be used (a pattern that no longer compiles, an unknown
 // color, a snippet with no name) is dropped rather than carried along.
 func (state *State) restoreTerminalTools(saved savedState) {
+	state.highlighting.builtinOff = saved.HighlightBuiltin == "off"
 	state.restoreHighlightRules(saved)
 	clear(state.snippets.list)
 	state.snippets.list = state.snippets.list[:0]

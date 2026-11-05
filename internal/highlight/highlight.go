@@ -412,10 +412,10 @@ func Builtin() []Rule {
 	return rules
 }
 
-// wordRule builds a whole-word literal rule. Pattern is the same expression it
+// WordRule builds a whole-word literal rule. Pattern is the same expression it
 // always had, so Validate and the non-ASCII fallback keep their exact meaning;
 // fast is the matcher Mark uses on plain ASCII lines.
-func wordRule(color Color, words ...string) Rule {
+func WordRule(color Color, words ...string) Rule {
 	quoted := make([]string, len(words))
 	for index, word := range words {
 		quoted[index] = regexp.QuoteMeta(word)
@@ -425,4 +425,10 @@ func wordRule(color Color, words ...string) Rule {
 		Pattern: `\b(` + strings.Join(quoted, "|") + `)\b`,
 		fast:    &fastMatcher{words: words},
 	}
+}
+
+// IPv4Rule is the address rule: it colors dotted-quad IPv4 addresses, which is
+// what an operator scanning a log copies or looks up.
+func IPv4Rule() Rule {
+	return Rule{Color: Cyan, Regex: true, Pattern: `\b\d{1,3}(\.\d{1,3}){3}\b`, fast: &fastMatcher{quad: true}}
 }
