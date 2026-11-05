@@ -1,12 +1,14 @@
 package workbench
 
 import (
+	"fmt"
 	"strings"
 	"testing"
 
 	"github.com/vivaui/viva/app"
 	"github.com/vivaui/viva/gfx"
 	"motty/internal/highlight"
+	"motty/internal/logcolor"
 	"motty/internal/sshconn"
 	"motty/internal/term"
 )
@@ -24,7 +26,7 @@ func buildWith(t testing.TB, input string, rules []highlight.Rule) *rowEntry {
 }
 
 func TestHighlightColorsTheMatchedWordsAndKeepsEveryOtherCell(t *testing.T) {
-	entry := buildWith(t, "ok: Permission denied now", highlight.Builtin())
+	entry := buildWith(t, "ok: Permission denied now", logcolor.Rules())
 	if entry.text != "ok: Permission denied now" {
 		t.Fatalf("text = %q", entry.text)
 	}
@@ -70,7 +72,7 @@ func TestBuiltinLogLevelsTakeTheirTerminalColors(t *testing.T) {
 }
 
 func TestHighlightLeavesTextAProgramAlreadyColoredAlone(t *testing.T) {
-	entry := buildWith(t, "\x1b[34merror\x1b[0m error", highlight.Builtin())
+	entry := buildWith(t, "\x1b[34merror\x1b[0m error", logcolor.Rules())
 	red := gfx.RGB(255, 150, 150)
 	first, last := entry.runs[0], entry.runs[len(entry.runs)-1]
 	if first.Color == red {
@@ -82,7 +84,7 @@ func TestHighlightLeavesTextAProgramAlreadyColoredAlone(t *testing.T) {
 }
 
 func TestHighlightFollowsWideCharactersToTheirCells(t *testing.T) {
-	entry := buildWith(t, "你好 error", highlight.Builtin())
+	entry := buildWith(t, "你好 error", logcolor.Rules())
 	red := gfx.RGB(255, 150, 150)
 	for _, run := range entry.runs {
 		if run.Column >= 5 && run.Color != red {
@@ -99,7 +101,7 @@ func TestHighlightingNothingCostsNoExtraWork(t *testing.T) {
 	screen := term.New(40, 3, 10)
 	screen.Write([]byte("nothing to see"))
 	look := darkPalette
-	look.highlight = highlight.Compile(highlight.Builtin())
+	look.highlight = highlight.Compile(logcolor.Rules())
 	cache.begin()
 	cache.row(screen.Row(0), 40, -1, cellSpan{}, &look, false)
 	if cells := cache.markCells(screen.Row(0), 40, look.highlight); cells != nil {
@@ -303,6 +305,12 @@ func TestAddingAHighlightRuleThroughTheDialogCompilesKeepsAndRestoresIt(t *testi
 	if rule.Pattern != "5\\d\\d" || !rule.Regex || rule.Color != highlight.Green {
 		t.Fatalf("rule = %+v", rule)
 	}
+	// Coloring ships off: the rule is kept, but nothing is compiled until the
+	// switch in the window bar turns it on.
+	if !state.highlights.Empty() {
+		t.Fatal("rules are compiled although coloring is off")
+	}
+	state.Click(hitLogColoring)
 	if !state.highlights.Mark([]byte("HTTP 503"), make([]highlight.Color, 8)) {
 		t.Fatal("the new rule is not in the compiled set")
 	}
@@ -346,20 +354,72 @@ func TestAHighlightRuleThatCannotWorkIsRefusedWithAReason(t *testing.T) {
 func TestKeywordHighlightingCanBeTurnedOffAndStaysOff(t *testing.T) {
 	_, options := newWorld(t)
 	state := newTestState(t, options)
+	if !state.highlights.Empty() {
+		t.Fatal("coloring is on although it ships off")
+	}
+	// The window-bar switch turns the whole engine, built-in rules included, on.
+	state.Click(hitLogColoring)
 	if state.highlights.Empty() {
-		t.Fatal("the presets are not on by default")
+		t.Fatal("turning the switch on found no rules")
 	}
 	state.Click(hitSettings)
 	state.Click(hitSettingsHighlightToggle)
 	if !state.highlights.Empty() {
-		t.Fatal("turning them off left rules compiled")
+		t.Fatal("turning the built-in rules off left rules compiled")
 	}
 	if restarted := newTestState(t, options); !restarted.highlights.Empty() {
 		t.Fatal("the choice was not kept")
 	}
 	state.Click(hitSettingsHighlightToggle)
 	if state.highlights.Empty() {
-		t.Fatal("turning them on found no rules")
+		t.Fatal("turning the built-in rules on found no rules")
+	}
+	if restarted := newTestState(t, options); restarted.highlights.Empty() {
+		t.Fatal("the switch being on was not kept")
+	}
+}
+
+// The settings page paints its own master switch for log coloring, and a
+// painted switch nobody clicks is a lie on the screen: it must turn the
+// engine on and off exactly like the window-bar eye does, and keep the choice.
+func TestTheSettingsMasterSwitchTurnsLogColoringOnAndOff(t *testing.T) {
+	_, options := newWorld(t)
+	state := newTestState(t, options)
+	if !state.highlights.Empty() {
+		t.Fatal("coloring is on although it ships off")
+	}
+	state.Click(hitSettings)
+	state.Click(hitSettingsHighlightMaster)
+	if state.highlights.Empty() {
+		t.Fatal("the settings master switch did not turn coloring on")
+	}
+	if restarted := newTestState(t, options); restarted.highlights.Empty() {
+		t.Fatal("the choice was not kept")
+	}
+	state.Click(hitSettingsHighlightMaster)
+	if !state.highlights.Empty() {
+		t.Fatal("the settings master switch did not turn coloring off")
+	}
+	if restarted := newTestState(t, options); !restarted.highlights.Empty() {
+		t.Fatal("the choice to stay off was not kept")
+	}
+}
+
+// The restore cap is the older, larger one: a saved set written before the
+// built-in logcolor pack shrank the compile budget keeps every rule it can,
+// instead of silently dropping a user's rules to the new, smaller cap.
+func TestARestoredRuleSetKeepsUpToTheOlderCap(t *testing.T) {
+	_, options := newWorld(t)
+	saved := savedState{Hosts: sampleHosts}
+	for i := 0; i < 60; i++ {
+		saved.Highlights = append(saved.Highlights, savedHighlight{Pattern: fmt.Sprintf("pattern-%02d", i), Color: "red"})
+	}
+	if err := saveState(options.StatePath, saved); err != nil {
+		t.Fatal(err)
+	}
+	state := newTestState(t, options)
+	if len(state.highlighting.rules) != maxRestoredHighlightRules {
+		t.Fatalf("restored %d rules, want the older cap %d", len(state.highlighting.rules), maxRestoredHighlightRules)
 	}
 }
 
@@ -595,7 +655,7 @@ func TestBroadcastStaysInItsTabAndNeverCarriesProtocolReplies(t *testing.T) {
 // A screen of log lines is prepared again whenever it scrolls, so what the
 // highlight rules add to preparing one line is what a busy terminal pays.
 func BenchmarkPrepareALogLine(b *testing.B) {
-	for name, rules := range map[string][]highlight.Rule{"no rules": nil, "builtin rules": highlight.Builtin()} {
+	for name, rules := range map[string][]highlight.Rule{"no rules": nil, "builtin rules": logcolor.Rules()} {
 		b.Run(name, func(b *testing.B) {
 			screen := term.New(120, 3, 10)
 			screen.Write([]byte("2026-10-17T10:11:12 host sshd[123]: Failed password for root from 192.168.1.20 port 22 ssh2"))
@@ -613,10 +673,13 @@ func BenchmarkPrepareALogLine(b *testing.B) {
 	}
 }
 
-// A custom color still overrides the built-in color after a restart.
+// A custom color still overrides the built-in color after a restart. The fork
+// gates the whole coloring behind the eye switch (off until asked), so the
+// switch is turned on first — a state with it off paints nothing by design.
 func TestAHighlightRuleWithAnExplicitColorIsKeptAcrossRestarts(t *testing.T) {
 	_, options := newWorld(t)
 	state := newTestState(t, options)
+	state.setHighlighting(true)
 	const level = "INFO"
 	ink := highlight.RGB(0x50, 0xfa, 0x7b)
 	state.highlighting.rules = []highlightRule{{Pattern: level, Color: ink}}
