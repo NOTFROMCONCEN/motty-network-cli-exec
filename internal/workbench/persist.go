@@ -16,11 +16,13 @@ import (
 	"github.com/vivaui/viva/keymap"
 	"github.com/vivaui/viva/text"
 	"motty/internal/configstore"
+	"motty/internal/httpfile"
 	"motty/internal/i18n"
 	"motty/internal/monitoring"
 	"motty/internal/muxsession"
 	"motty/internal/sshbrowser"
 	"motty/internal/sshconn"
+	"motty/internal/tftpfile"
 	layoutcore "motty/internal/workspace"
 )
 
@@ -78,6 +80,14 @@ type savedState struct {
 	HiddenShells               []string                `json:"hidden_shells,omitempty"`
 	LocalStart                 string                  `json:"local_start,omitempty"`
 	LastLocalDirectory         string                  `json:"last_local_directory,omitempty"`
+	HTTPFileRoot               string                  `json:"http_file_root,omitempty"`
+	HTTPFilePort               int                     `json:"http_file_port,omitempty"`
+	HTTPFileUpload             bool                    `json:"http_file_upload,omitempty"`
+	HTTPFileDelete             bool                    `json:"http_file_delete,omitempty"`
+	HTTPFileListingOff         bool                    `json:"http_file_listing_off,omitempty"`
+	TFTPFileRoot               string                  `json:"tftp_root,omitempty"`
+	TFTPFilePort               int                     `json:"tftp_port,omitempty"`
+	TFTPFileUpload             bool                    `json:"tftp_upload,omitempty"`
 	SSHAgent                   string                  `json:"ssh_agent,omitempty"`
 	SSHAgentPath               string                  `json:"ssh_agent_path,omitempty"`
 	TerminalFontSize           int                     `json:"terminal_font_size,omitempty"`
@@ -222,10 +232,9 @@ type savedState struct {
 	SFTPLocalBookmarks    []string            `json:"sftp_local_bookmarks,omitempty"`
 	OutboundProxy         *savedOutboundProxy `json:"outbound_proxy,omitempty"`
 	SSHBrowser            string              `json:"ssh_browser,omitempty"` // which Chromium-family browser the SSH tab opens
-	// HighlightBuiltin is read from a file of before the presets were listed,
-	// whose "off" turned all of them off at once; it is no longer written.
+	// HighlightBuiltin is the logcolor library's switch; a file of before the
+	// presets were listed also read its "off" onto every shipped preset.
 	HighlightBuiltin     string              `json:"highlight_builtin,omitempty"`
-	HighlightOff         bool                `json:"highlight_off,omitempty"`
 	Highlights           []savedHighlight    `json:"highlights,omitempty"`
 	Snippets             []savedSnippet      `json:"snippets,omitempty"`
 	SnippetGroups        []savedSnippetGroup `json:"snippet_groups,omitempty"`
@@ -239,6 +248,7 @@ type savedState struct {
 	CommandTabCycle      bool                `json:"command_tab_cycle,omitempty"`
 	// A shared profile can only use the command reviewed on this device.
 	ProxyCommandApprovals map[string]string `json:"proxy_command_approvals,omitempty"`
+	HighlightEnabled      bool              `json:"highlight_enabled,omitempty"`
 	// CommandCompletionMode is the completion mode as one value: "off", "list"
 	// (automatic) or "inline". It is absent in a file written before the modes
 	// were named; the two booleans are then read instead.
@@ -249,7 +259,15 @@ type savedState struct {
 	NoteFolders           []savedNoteFolder  `json:"note_folders,omitempty"`
 	// SessionLogsOff stops the local session journal. Unset means capture is on;
 	// it belongs to this computer and is never synced.
-	SessionLogsOff          bool                  `json:"session_logs_off,omitempty"`
+	SessionLogsOff bool `json:"session_logs_off,omitempty"`
+	// IntranetMode keeps the machine off the internet's back. Like the session
+	// journal it belongs to this computer and is never synced.
+	IntranetMode bool `json:"intranet_mode,omitempty"`
+	// JumpMode routes hosts without their own jump route through the saved SSH
+	// host JumpHost names, by catalog id: this machine sits behind a bastion.
+	// Like the intranet mode it belongs to this computer and is never synced.
+	JumpMode                bool                  `json:"jump_mode,omitempty"`
+	JumpHost                string                `json:"jump_host,omitempty"`
 	SessionLogsView         *savedSessionLogsView `json:"session_logs_view,omitempty"`
 	CommandInlineSuggestOff bool                  `json:"command_inline_suggest_off,omitempty"`
 	LocalProxyPort          int                   `json:"local_proxy_port,omitempty"`
@@ -329,6 +347,14 @@ type savedState struct {
 	// CommandsRows is how many chip rows the bottom bar was dragged to; below
 	// two is the single strip.
 	CommandsRows int `json:"commands_rows,omitempty"`
+
+	// fork: the fork-only surfaces' state (status_bar.go, density.go,
+	// aligns are left alone. The status bar is opt-in: a fresh state hides it,
+	// so the window reads as upstream's until the user asks for the bar.
+	StatusBarOn     bool `json:"status_bar_on,omitempty"`
+	CutoverGuardOff bool `json:"cutover_guard_off,omitempty"`
+	CompactDensity  bool `json:"compact_density,omitempty"`
+	ToolbarRailFold bool `json:"toolbar_rail_folded,omitempty"`
 }
 
 type savedOutboundProxy struct {
@@ -732,6 +758,11 @@ func (state *State) snapshot() savedState {
 		TerminalPasteLineDelayMS:   state.pasteLineDelayMS,
 		TerminalInputClickOff:      state.terminalInputClickOff,
 		TerminalLinkPlainClick:     state.terminalLinkPlainClick,
+		// fork: the fork-only surfaces' state.
+		StatusBarOn:                !state.statusBarHidden,
+		CutoverGuardOff:            state.cutoverGuardOff,
+		CompactDensity:             compactDensity,
+		ToolbarRailFold:            state.toolbarRailFolded,
 		AIPanelWidth:               state.ai.panelWidth,
 		AIComposerHeight:           state.ai.composerHeight,
 		MonitorPanelWidth:          state.monitorWidth,
@@ -817,6 +848,45 @@ func (state *State) snapshot() savedState {
 	}
 	state.saveWindowPlacement(&saved)
 	saved.HighlightOff = state.highlighting.off
+	// The file server's choices are written whenever they differ from a fresh
+	// window's, so a user who never opened the page keeps the file clean.
+	if state.httpFile.root != defaultHTTPFileRoot() || state.httpFile.root == "" {
+		saved.HTTPFileRoot = state.httpFile.root
+	}
+	if state.httpFile.port != httpfile.DefaultPort {
+		saved.HTTPFilePort = int(state.httpFile.port)
+	}
+	if state.httpFile.allowUpload {
+		saved.HTTPFileUpload = true
+	}
+	if state.httpFile.allowDelete {
+		saved.HTTPFileDelete = true
+	}
+	if !state.httpFile.allowListing {
+		saved.HTTPFileListingOff = true
+	}
+	if state.tftpFile.root != defaultHTTPFileRoot() || state.tftpFile.root == "" {
+		saved.TFTPFileRoot = state.tftpFile.root
+	}
+	if state.tftpFile.port != tftpfile.DefaultPort {
+		saved.TFTPFilePort = int(state.tftpFile.port)
+	}
+	if state.tftpFile.allowUpload {
+		saved.TFTPFileUpload = true
+	}
+	if state.winChrome.remember {
+		if frame, ok := state.savedWindowFrame(); ok {
+			saved.WindowX = int(math.Round(float64(frame.X)))
+			saved.WindowY = int(math.Round(float64(frame.Y)))
+			saved.WindowWidth = int(math.Round(float64(frame.Width)))
+			saved.WindowHeight = int(math.Round(float64(frame.Height)))
+		}
+		saved.WindowMaximized = state.savedWindowMaximized()
+	}
+	saved.HighlightEnabled = !state.highlighting.off
+	if state.highlighting.builtinOff {
+		saved.HighlightBuiltin = "off"
+	}
 	saved.Highlights = state.savedHighlightRules()
 	saved.Autofill = state.savedAutofillRules()
 	saved.Credentials = state.savedCredentials()
@@ -1245,6 +1315,7 @@ func (state *State) reloadSettings() error {
 	// What this window has open is its own: reading the settings back must not
 	// lose the record its next save patches.
 	base.windowName, base.window = state.configBase.windowName, state.configBase.window
+	base.preserveWindowFrame = state.configBase.preserveWindowFrame
 	if saved.AIProviders == nil && state.recordedProviders(kindAIProvider) > 0 {
 		saved.AIProviders = &[]savedAIProvider{} // all it had recorded are gone
 	}
@@ -1284,6 +1355,10 @@ func (state *State) restoreLocal(saved savedState) {
 		state.appNavigation = appNavigationState{hide: saved.HideAppNavigation}
 	}
 	state.rdpFloatingHosts = saved.RDPFloatingHosts
+	state.setIntranetMode(saved.IntranetMode)
+	state.jumpMode = saved.JumpMode
+	state.jumpHost = saved.JumpHost
+	state.syncDefaultJump()
 	state.setVerticalTabsAutoHide(saved.VerticalTabsAutoHide)
 	state.setVerticalTabsGrouping(saved.VerticalTabsGrouping)
 	state.setVerticalTabsWidth(saved.VerticalTabsWidth)
@@ -1305,12 +1380,41 @@ func (state *State) restoreLocal(saved savedState) {
 		state.localProxyPort = uint16(saved.LocalProxyPort)
 		state.localProxyPortSet = true
 	}
+	// The file server's choices, over a fresh window's: the folder it shares,
+	// the port and the switches. A saved folder that has since gone keeps its
+	// place in the field; the start is what finds out it is not there.
+	state.httpFile.root = defaultHTTPFileRoot()
+	state.httpFile.port = httpfile.DefaultPort
+	state.httpFile.allowListing = true
+	if saved.HTTPFileRoot != "" {
+		state.httpFile.root = saved.HTTPFileRoot
+	}
+	if saved.HTTPFilePort >= 1 && saved.HTTPFilePort <= 65535 {
+		state.httpFile.port = uint16(saved.HTTPFilePort)
+	}
+	state.httpFile.allowUpload = saved.HTTPFileUpload
+	state.httpFile.allowDelete = saved.HTTPFileDelete
+	state.httpFile.allowListing = !saved.HTTPFileListingOff
+	state.httpFile.fieldsSynced = false
+	state.tftpFile.root = defaultHTTPFileRoot()
+	state.tftpFile.port = tftpfile.DefaultPort
+	if saved.TFTPFileRoot != "" {
+		state.tftpFile.root = saved.TFTPFileRoot
+	}
+	if saved.TFTPFilePort >= 1 && saved.TFTPFilePort <= 65535 {
+		state.tftpFile.port = uint16(saved.TFTPFilePort)
+	}
+	state.tftpFile.allowUpload = saved.TFTPFileUpload
+	state.tftpFile.fieldsSynced = false
 	// The saved editor is read as it is: a value this build does not know stays
 	// unknown rather than becoming another editor.
 	state.defaultEditor = ExternalEditor(strings.TrimSpace(saved.DefaultEditor))
 	state.sshAgent = agentChoiceFromSaved(saved.SSHAgent, saved.SSHAgentPath)
 	state.networkProxy = networkProxyModeFromString(saved.NetworkProxy)
 	state.sshBrowser = sshbrowser.ParseFamily(saved.SSHBrowser)
+	// fork: restore the interface density before the theme is built from the
+	// metrics; applyDensity skips the work when nothing changed.
+	state.applyDensity(saved.CompactDensity)
 	state.restoreWindowAppearance(saved)
 	state.terminalTransparency.Value = float32(min(max(saved.TerminalTransparency, 0), 100))
 	state.terminalBlur.Value = float32(min(max(saved.TerminalBlur, 0), 100))
@@ -1372,7 +1476,7 @@ func (state *State) restoreLocal(saved savedState) {
 	state.hostPrivacy.maskName = !saved.HostPrivacyShowName
 	state.hostPrivacy.maskAddress = !saved.HostPrivacyShowAddress
 	state.hostPrivacy.maskUser = !saved.HostPrivacyShowUser
-	if !state.profileDeferred {
+	if !state.profileDeferred && state.starting && state.winChrome.remember {
 		state.restoreWindowPlacement(saved)
 	}
 }
@@ -1492,6 +1596,11 @@ func (state *State) restoreShared(saved savedState) {
 	state.terminalInputClickOff = saved.TerminalInputClickOff
 	state.terminalLinkPlainClick = saved.TerminalLinkPlainClick
 	state.restoreCustomSchemes(saved.CustomSchemes)
+	// fork: the status bar is opt-in — it shows once the user asks for it.
+	state.statusBarHidden = !saved.StatusBarOn
+	state.cutoverGuardOff = saved.CutoverGuardOff
+	// fork: the folded tool rail is this computer's own layout choice.
+	state.toolbarRailFolded = saved.ToolbarRailFold
 	if saved.TerminalSchemeDark == "" && saved.TerminalSchemeLight == "" && saved.TerminalScheme != "" {
 		state.terminalSchemes[appearanceDark], state.terminalSchemes[appearanceLight] = state.migrateTerminalScheme(saved.TerminalScheme)
 	} else {
@@ -1652,6 +1761,8 @@ func (state *State) workspaceName() string {
 		return "monitor"
 	case sectionSessionLogs:
 		return "session-logs"
+	case sectionHTTPFile:
+		return "http-file"
 	case sectionTerminal:
 		return "terminal"
 	case sectionKeys:
@@ -1735,6 +1846,8 @@ func (state *State) restoreWorkspace(workspace string) {
 		state.activeSection = sectionDashboard
 	case "session-logs":
 		state.activeSection = sectionSessionLogs
+	case "http-file":
+		state.activeSection = sectionHTTPFile
 	case "terminal":
 		if state.activeSessionID != 0 {
 			state.activeSection = sectionTerminal

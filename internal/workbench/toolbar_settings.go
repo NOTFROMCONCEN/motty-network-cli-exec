@@ -28,11 +28,16 @@ type toolbarSpec struct {
 // available in a particular connection/split/local-files context.
 var toolbarCatalog = [3][]toolbarSpec{
 	toolbarWindow: {
-		{"transfers", hitTransferCenter, iconTransfer}, {"hosts", hitHostsPanel, iconDirectoryTree}, {"assistant", hitAIToggle, iconBot},
+		{"transfers", hitTransferCenter, iconTransfer},
+		// fork: standalone File Server quick-launch button (Xshell/Xftp style).
+		{"file-server", hitForkFileServer, iconHTTPFile},
+		{"hosts", hitHostsPanel, iconDirectoryTree}, {"assistant", hitAIToggle, iconBot},
 		{"local-terminal", hitWindowLocalTerminal, iconTerminal}, {"terminal-only", hitTerminalOnlyToggle, iconSquareTerminal},
 		{"commands", hitCommandPalette, iconSearch},
 		{"theme", hitTheme, iconMoon}, {"github", hitGitHub, iconGitHub},
 		{"app-navigation", hitAppNavigation, iconPanelsTopLeft}, {"settings", hitWindowSettings, iconSettings},
+		{"log-coloring", hitLogColoring, iconEye},
+		{"theme", hitTheme, iconMoon}, {"github", hitGitHub, iconGitHub}, {"settings", hitWindowSettings, iconSettings},
 	},
 	toolbarTerminal: {
 		// Latency is a status readout, not an action: it shares the Settings >
@@ -261,6 +266,8 @@ func (state *State) toolbarLabel(id gfx.ID) string {
 	switch id {
 	case hitTransferCenter:
 		return m.Transfers.Title
+	case hitForkFileServer: // fork
+		return m.Fork.FileServerToolbarHint
 	case hitHostsPanel:
 		return m.HostsPanel.Toggle
 	case hitAIToggle:
@@ -271,6 +278,8 @@ func (state *State) toolbarLabel(id gfx.ID) string {
 		return m.CommandPaletteTitle
 	case hitTheme:
 		return m.SettingsAppearance
+	case hitLogColoring:
+		return m.Tools.HighlightMaster
 	case hitGitHub:
 		return m.LabelGitHub
 	case hitAppNavigation:
