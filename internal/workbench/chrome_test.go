@@ -67,7 +67,6 @@ func hitByLabelSnapshot(hits []gfx.Hit, label string) (gfx.Hit, bool) {
 	return gfx.Hit{}, false
 }
 
-=======
 // The shell is declared by a page of its own, and that page keeps the hit
 // identities the central dispatcher names by hand: the window bar above the
 // navigation rail, the rail's rows under it, and the slot the sections paint
