@@ -21,13 +21,16 @@ import (
 
 // Metrics of the panel, in logical pixels.
 const (
-	aiPad          = float32(14)       // the margin around everything in the column
-	aiGap          = float32(10)       // between two messages
-	aiAnswerAction = float32(26)       // the last answer's copy and usage row
-	aiTitleRow     = infoBarHeight - 1 // with the divider under it, as tall as the terminal's info bar beside it, whose last pixel is its line
+	aiPad          = float32(14) // the margin around everything in the column
+	aiGap          = float32(10) // between two messages
+	aiAnswerAction = float32(26) // the last answer's copy and usage row
 	aiButton       = float32(28)
 	aiMaxLines     = 4096 // the most lines one message is laid out in
 )
+
+// fork: aiTitleRow follows the info bar it aligns with, which the interface
+// density resizes; density.go re-derives it with the rest of the chrome.
+var aiTitleRow = infoBarHeight - 1 // with the divider under it, as tall as the terminal's info bar beside it, whose last pixel is its line
 
 // aiTextMetrics are the panel's text sizes at the interface text size in
 // effect. The panel is window text, not a terminal grid: its body is the
@@ -199,8 +202,8 @@ func (state *State) aiWrap(canvas *gfx.Canvas, view *aiRowView, value string, si
 }
 
 // aiToolDetail is what a tool card shows under its name: the command, the
-// path, or the raw arguments.
-func aiToolDetail(item *aiItem) string {
+// path, the batch label, or the raw arguments.
+func aiToolDetail(item *aiItem, m i18n.AIPanelMessages) string {
 	arguments := item.call.Arguments
 	if arguments == "" || arguments == "{}" {
 		return ""
@@ -212,8 +215,12 @@ func aiToolDetail(item *aiItem) string {
 		}
 	}
 	var parsed struct {
-		Command string `json:"command"`
-		Path    string `json:"path"`
+		Command string            `json:"command"`
+		Path    string            `json:"path"`
+		Label   string            `json:"label"`
+		Targets []json.RawMessage `json:"targets"`
+		Before  *string           `json:"before"`
+		After   *string           `json:"after"`
 	}
 	if json.Unmarshal([]byte(arguments), &parsed) == nil {
 		switch {
@@ -221,6 +228,12 @@ func aiToolDetail(item *aiItem) string {
 			return parsed.Command
 		case parsed.Path != "":
 			return parsed.Path
+		case parsed.Label != "":
+			return parsed.Label
+		case len(parsed.Targets) > 0:
+			return fmt.Sprintf(m.OpsTargetsFmt, len(parsed.Targets))
+		case parsed.Before != nil && parsed.After != nil:
+			return m.OpsDiffDetail
 		}
 	}
 	if len(arguments) > 300 {
@@ -277,18 +290,29 @@ func aiToolTitle(m i18n.AIPanelMessages, name string) string {
 		return m.ToolDesktopShot
 	case tools.NameDesktopAct:
 		return m.ToolDesktopAct
+	case tools.NameDeviceFacts:
+		return m.ToolDeviceFacts
+	case tools.NameInterfaceStatus:
+		return m.ToolInterfaceStatus
+	case tools.NameConfigDiff:
+		return m.ToolConfigDiff
+	case tools.NameGroupRun:
+		return m.ToolGroupRun
 	}
 	return name
 }
 
 func aiToolIcon(name string) uint8 {
 	switch name {
-	case tools.NameTerminalExec, tools.NameTerminalExecMany, tools.NameTerminalRead:
+	case tools.NameTerminalExec, tools.NameTerminalExecMany, tools.NameTerminalRead,
+		tools.NameDeviceFacts, tools.NameInterfaceStatus:
 		return iconTerminal
 	case tools.NameListSessions:
 		return iconHosts
 	case tools.NameDesktopScreenshot, tools.NameDesktopAct:
 		return iconDesktop
+	case tools.NameGroupRun:
+		return iconProcess
 	}
 	return iconFile
 }
@@ -421,7 +445,7 @@ func aiBlockHeight(count int, cellHeight, pad float32) float32 {
 
 // aiLayoutTool measures a tool card: header, the command, and the output.
 func (state *State) aiLayoutTool(view *aiRowView, item *aiItem, width, cell, cellHeight float32) {
-	view.detail = aiToolDetail(item)
+	view.detail = aiToolDetail(item, state.messages.AIPanel)
 	view.excerpt = aiExcerpt(item.result)
 	command, output := &view.plain[aiTextPrimary], &view.plain[aiTextOutput]
 	command.reset("")
@@ -889,8 +913,12 @@ func (state *State) declareAIExample(c ui.C, index int, example string) {
 // is one to look at, and about getting one when there is not.
 func (state *State) aiEmptyTexts() (title, hint string, examples [aiExamples]string) {
 	m := state.messages.AIPanel
-	if _, err := state.aiTargetSession(); err != nil {
+	session, err := state.aiTargetSession()
+	if err != nil {
 		return m.IdleTitle, m.IdleHint, [aiExamples]string{m.IdleExample1, m.IdleExample2, m.IdleExample3}
+	}
+	if ops, ok := state.aiOpsExamples(session); ok {
+		return m.EmptyTitle, m.EmptyHint, ops
 	}
 	return m.EmptyTitle, m.EmptyHint, [aiExamples]string{m.Example1, m.Example2, m.Example3}
 }
