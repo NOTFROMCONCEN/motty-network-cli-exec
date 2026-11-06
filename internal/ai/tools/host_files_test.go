@@ -70,7 +70,7 @@ func TestHeadlessSchemasMatchTheirExtendedArguments(t *testing.T) {
 		NameSFTPList: FileListArgs{}, NameSFTPRead: FileReadArgs{}, NameSFTPWrite: SFTPWriteArgs{}, NameSFTPRemove: SFTPRemoveArgs{},
 		NameSFTPStat: SFTPListArgs{}, NameSFTPChecksum: FileChecksumArgs{}, NameSFTPUpload: TransferArgs{}, NameSFTPDownload: TransferArgs{},
 		NameTransferStatus: TransferQuery{}, NameTransferCancel: TransferQuery{},
-		NameHostResources: HostResourcesArgs{}, NameHostActivity: HostActivityArgs{},
+		NameConfigDiff: ConfigDiffArgs{}, NameHostResources: HostResourcesArgs{}, NameHostActivity: HostActivityArgs{},
 	}
 	for _, spec := range Headless(HeadlessOptions{Commands: true, WriteFiles: true, LocalFiles: true}) {
 		var schema struct {
