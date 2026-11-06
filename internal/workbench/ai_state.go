@@ -1034,7 +1034,7 @@ func (state *State) aiSendRequest(fresh bool, pending *aiPendingRun, answerOnly 
 		ai.notice = fmt.Sprintf(state.messages.AIPanel.MessageTooLargeFmt, formatBytes(store.MaxTextBytes))
 		return false
 	}
-	system := agent.DefaultSystem(state.aiSessionSummary(target, references...), ai.settings.instructions) + state.aiNoSessionNote(target, references...)
+	system := agent.DefaultSystem(state.aiSessionSummary(target, references...), ai.settings.instructions) + state.aiNoSessionNote(target, references...) + state.aiNetworkOpsNote(target, references)
 	if fresh {
 		state.aiResetConversation()
 		ai.panel.history = false
@@ -1247,13 +1247,8 @@ func (state *State) aiEvent(run *aiRun, event agent.Event) {
 		}
 		run.open = -1
 		item := aiItem{kind: aiTool, call: event.Call, status: aiToolRunning, targetLabel: state.aiCallTargetLabel(event.Call, run)}
-		if event.Call.Name == "terminal_exec" || event.Call.Name == "terminal_exec_many" {
-			var args struct {
-				Command string `json:"command"`
-			}
-			if json.Unmarshal([]byte(event.Call.Arguments), &args) == nil {
-				item.risk = risk.Classify(args.Command).Level
-			}
+		if level, ok := state.aiToolRisk(event.Call); ok {
+			item.risk = level
 		}
 		ai.appendItem(item)
 	case agent.EventToolDone:
