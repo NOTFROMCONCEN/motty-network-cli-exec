@@ -16,12 +16,14 @@ import (
 	"motty/internal/buildinfo"
 	"motty/internal/configstore"
 	"motty/internal/highlight"
+	"motty/internal/httpfile"
 	"motty/internal/i18n"
 	"motty/internal/localshell"
 	"motty/internal/sessionlog"
 	"motty/internal/sshbrowser"
 	"motty/internal/sshconn"
 	"motty/internal/systemproxy"
+	"motty/internal/tftpfile"
 	layoutcore "motty/internal/workspace"
 
 	"github.com/vivaui/viva/app"
@@ -36,6 +38,7 @@ var (
 	hitHosts                   = tree.ID(shellHits, "hosts")
 	hitHostListBar             = tree.ID(shellHits, "host-list-bar")
 	hitWorkspaces              = tree.ID(shellHits, "workspaces")
+	hitHTTPFile                = tree.ID(shellHits, "http-file")
 	hitKeychain                = tree.ID(shellHits, "keychain")
 	hitProxies                 = tree.ID(shellHits, "proxies")
 	hitSnippets                = tree.ID(shellHits, "snippets")
@@ -51,6 +54,7 @@ var (
 	hitHostsLocalTerminal      = tree.ID(shellHits, "hosts-local-terminal")
 	hitAddHostEmpty            = tree.ID(shellHits, "add-host-empty")
 	hitImportSSHConfig         = tree.ID(shellHits, "import-ssh-config")
+	hitReloadPlatforms         = tree.ID(shellHits, "reload-platforms")
 	hitEditHost                = tree.ID(shellHits, "edit-host")
 	hitCopyHost                = tree.ID(shellHits, "copy-host")
 	hitDeleteHost              = tree.ID(shellHits, "delete-host")
@@ -58,6 +62,7 @@ var (
 	hitConnectSelectedHosts    = tree.ID(shellHits, "connect-selected-hosts")
 	hitExportHosts             = tree.ID(shellHits, "export-hosts")
 	hitImportHostCatalog       = tree.ID(shellHits, "import-host-catalog")
+	hitBatchAddPaste           = tree.ID(shellHits, "batch-add-paste")
 	hitImportMenu              = tree.ID(shellHits, "import-menu")
 	hitHostGroupDismiss        = tree.ID(shellHits, "host-group-dismiss")
 	hitHostFilterAll           = tree.ID(shellHits, "host-filter-all")
@@ -272,6 +277,9 @@ var (
 	hitSettingsSSHDebugToggle           = tree.ID(settingsHits, "settings-ssh-debug")
 	hitSettingsVaultForget              = tree.ID(settingsHits, "settings-vault-forget")
 	hitSettingsVaultConvert             = tree.ID(settingsHits, "settings-vault-convert")
+	hitSettingsIntranetMode             = tree.ID(settingsHits, "settings-intranet-mode")
+	hitSettingsJumpMode                 = tree.ID(settingsHits, "settings-jump-mode")
+	hitSettingsJumpHosts                = tree.ID(settingsHits, "settings-jump-hosts")
 )
 
 // Jump-host routing: its page and dialog.
@@ -431,6 +439,9 @@ const ()
 // workbench paints under the traffic lights, with room for its tabs. The window
 // gives it to the platform as the custom titlebar strip, so the lights are
 // centered in it and dragging it moves the window.
+// TitlebarHeight is the height of the window bar the workbench paints under the
+// traffic lights. The window gives it to the platform as the custom titlebar
+// strip, so the lights are centered in it and dragging it moves the window.
 const TitlebarHeight = float32(36)
 
 // standaloneTitlebarHeight is the strip of a detached content window (a file
@@ -440,8 +451,6 @@ const standaloneTitlebarHeight = float32(28)
 
 const (
 	windowBarHeight = TitlebarHeight
-	infoBarHeight   = float32(34)
-	navigationWidth = float32(204)
 	popupLayer      = uint16(300) // a popup inside a page: above the page's text, below dialogs
 	// A layer paints all its shapes and then all its text, so two overlays on
 	// one layer are not stacked: the earlier one's text lands on the later
@@ -457,6 +466,14 @@ const (
 	// using the rest of the window does not cancel it, and below tooltips.
 	transferProgressLayer = uint16(850)
 	tooltipLayer          = uint16(900)
+)
+
+// fork: The interface-density choice resizes these at run time, so they are
+// variables; density.go keeps the values and their defaults. Identifiers stay
+// as upstream named them, so no use site changes.
+var (
+	infoBarHeight   = float32(34)
+	navigationWidth = float32(204)
 )
 
 const (
@@ -484,6 +501,10 @@ const (
 	// sectionWorkspaces is the saved-workspace library. It follows the existing
 	// section values so adding it does not renumber them.
 	sectionWorkspaces
+	// sectionHTTPFile is the HTTP file server: one local directory served over
+	// HTTP for other machines to download from and upload to. It comes last so
+	// the other sections keep their values.
+	sectionHTTPFile
 )
 
 // State owns the complete interactive state of the window.
@@ -499,6 +520,11 @@ type State struct {
 	afterProfileUnlock func()
 	protectedChildren  []*app.ContentWindow
 	dashboard          dashboardState
+	// httpFile is the HTTP file-server page: the folder it shares and the
+	// server that serves it.
+	httpFile           httpFileState
+	tftpFile           tftpFileState
+	fileServerModeTFTP bool
 	// clipboardDirty says the system clipboard changed since the desktop
 	// sessions were last offered it. It is set from any goroutine
 	// (ClipboardChanged) and cleared on the window's thread (Wake).
@@ -512,7 +538,9 @@ type State struct {
 	revealBusy        bool // only the window thread changes it; a worker returns over revealResults
 	inputConfirmation terminalInputConfirmation
 	// pasteReview holds the multi-line paste confirmation; see paste_review.go.
-	pasteReview pasteReviewUI
+	pasteReview  pasteReviewUI
+	cutoverGuard cutoverGuardUI
+	netTools     netToolsUI
 	// reveal is which password fields show their text rather than bullets.
 	reveal      secretReveal
 	sftpWindows map[uint32]*sftpWindow
@@ -607,9 +635,25 @@ type State struct {
 	rdpFloatingHosts bool
 	// elevated is set for the window of an elevated copy of the program, and
 	// elevatedShell is the shell its first terminal still has to start (elevated.go).
-	elevated           bool
-	elevatedShell      string
-	sidebarEditor      sidebarSettingsUI
+	elevated      bool
+	elevatedShell string
+	sidebarEditor sidebarSettingsUI
+	// intranetMode keeps this machine off the internet's back: the features
+	// that call out on their own — update checks, cloud sync, the assistant —
+	// reach only local and private hosts, and the logo stays hidden. It is
+	// this computer's choice, never synced.
+	intranetMode bool
+	// jumpMode routes every host that has no jump route of its own through the
+	// saved SSH host jumpHost names (by catalog id): this machine sits behind a
+	// bastion, and connections leave through it unless a host says otherwise.
+	// Like the intranet mode it is this computer's choice, never synced.
+	jumpMode   bool
+	jumpHost   string
+	jumpPicker struct {
+		open bool
+		// shown says the last paint declared the menu, so closing it saves once.
+		shown bool
+	}
 	verticalTabs       verticalTabs
 	tabMenu            tabMenu
 	hostMenu           hostMenu
@@ -788,6 +832,7 @@ type State struct {
 	hostImportResult  hostImportResult
 	sessionImport     sessionImportPreview
 	mobaEncoding      mobaEncodingPrompt
+	xshellDirectory   xshellDirectoryImport
 	knownHosts        knownHostsView
 	// selectedWorkspaceTemplateID is the template the library will apply next.
 	// It is view state only and is not persisted.
@@ -1105,7 +1150,16 @@ type State struct {
 	// and latencyProbe names the sessions Paint saw that need a sample; Wake
 	// starts their requests so a repaint never sends network work.
 	terminalShowLatency bool
-	latencyProbe        []uint32
+	// fork: statusBarHidden hides the terminal status bar (status_bar.go); the
+	// bar is opt-in and stays hidden until the user asks for it in Settings.
+	statusBarHidden bool
+	// fork: cutoverGuardOff disables the high-risk paste/broadcast confirmation.
+	cutoverGuardOff bool
+	// fork: toolbarRailFolded collapses the terminal tools' side rail to its
+	// handle (toolbar_rail_fold.go); the column comes back at the handle's
+	// press, and the fold is remembered per device.
+	toolbarRailFolded bool
+	latencyProbe      []uint32
 	// The shared terminal tool rail is a device-local presentation choice.
 	// Its zero value keeps the historical right-edge placement.
 	terminalToolbarPosition terminalToolbarPosition
@@ -1461,6 +1515,8 @@ func (state *State) Close() {
 	state.stopUpdateCheck()
 	state.closeLocalProxySessions()
 	state.releaseTerminalPrimaryOwner()
+	state.closeHTTPServer()
+	state.closeTFTPServer()
 	if state.options.Group != nil {
 		state.options.Group.leave(state)
 	}
@@ -1527,13 +1583,18 @@ func (state *State) Close() {
 func New(options Options) *State {
 	messages := i18n.For(i18n.English)
 	state := &State{
-		notes:              notesUI{noteDraft: &noteDraft{}},
-		options:            options.withDefaults(),
-		post:               options.Post,
-		setMenuBar:         options.SetMenuBar,
-		windowID:           max(1, options.WindowID),
-		elevated:           options.Elevated,
-		elevatedShell:      options.StartShell,
+		notes:         notesUI{noteDraft: &noteDraft{}},
+		options:       options.withDefaults(),
+		post:          options.Post,
+		setMenuBar:    options.SetMenuBar,
+		windowID:      max(1, options.WindowID),
+		elevated:      options.Elevated,
+		elevatedShell: options.StartShell,
+		// The eye ships off: coloring starts only when the profile's saved
+		// choice, read during the restore, turns it on. Set here so a snapshot
+		// taken before the restore — the defaults' pristine one — already
+		// carries the saved form of the off state.
+		highlighting:       highlightUI{off: true},
 		revealResults:      make(chan revealResult, 1),
 		nextSessionID:      1,
 		nextHostID:         1,
@@ -1573,6 +1634,8 @@ func New(options Options) *State {
 		terminalSchemes:       [2]string{defaultSchemeID, defaultSchemeID},
 		localProxyPort:        defaultLocalProxyPort,
 		lookupSystemProxy:     systemproxy.Lookup,
+		httpFile:              httpFileState{root: defaultHTTPFileRoot(), port: httpfile.DefaultPort, allowListing: true},
+		tftpFile:              tftpFileState{root: defaultHTTPFileRoot(), port: tftpfile.DefaultPort},
 		syncDelay:             syncDelayDefault,
 		syncRetryBase:         syncRetryBaseDefault,
 		update:                updateState{firstDelay: updateFirstDelayDefault, every: updateIntervalDefault},
@@ -1638,6 +1701,10 @@ func (state *State) loadApplicationProfile() {
 	if !state.elevated {
 		state.initSecrets()
 	}
+
+	// The user's platform tables must be installed before the saved hosts are
+	// decoded: a host may name one, and an unknown id must not drop it.
+	state.loadPlatformTables()
 	state.starting = true
 	// A fresh window's completion is the automatic list: the menu opens as the
 	// user types, and the inline suggestion is a choice in Settings. Capturing
@@ -1656,6 +1723,9 @@ func (state *State) loadApplicationProfile() {
 	state.pristine.ConnectionDebugLog = false
 	state.configDefaults = defaultsOf(state.pristine)
 	config, saved, configBase, report, err := state.openProfile()
+	// The netops remembered window frame lives in the device document; a
+	// window that does not remember the frame leaves the one already there.
+	configBase.preserveWindowFrame = !state.winChrome.remember
 	state.config, state.configBase = config, configBase
 	if config != nil && state.secrets.vault != nil {
 		state.secrets.vault.SetStamper(func() (string, error) {
@@ -1913,6 +1983,18 @@ func (state *State) EditorFor(hit gfx.ID) *text.Editor {
 				return &state.snippets.inline.groupPicker.Query
 			}
 		}
+		if hit == hitHTTPFileDir && state.activeSection == sectionHTTPFile {
+			return &state.httpFile.dirEditor
+		}
+		if hit == hitHTTPFilePort && state.activeSection == sectionHTTPFile {
+			return &state.httpFile.portEditor
+		}
+		if hit == hitTFTPDir && state.activeSection == sectionHTTPFile {
+			return &state.tftpFile.dirEditor
+		}
+		if hit == hitTFTPPort && state.activeSection == sectionHTTPFile {
+			return &state.tftpFile.portEditor
+		}
 	case modalNewHost:
 		if hit == hitDialogTags {
 			return &state.hostTagPicker().control.Query
@@ -2033,6 +2115,10 @@ func (state *State) EditorFor(hit gfx.ID) *text.Editor {
 	case modalPasteReview:
 		if hit == hitPasteReviewEditor && !state.pasteReview.readOnly {
 			return &state.pasteReview.editor
+		}
+	case modalNetTools:
+		if hit == hitNetToolsInput {
+			return &state.netTools.inputEditor
 		}
 	case modalForm:
 		return state.formEditor(hit)
@@ -2170,6 +2256,11 @@ func (state *State) Click(id gfx.ID) {
 // not make on the control itself, such as a command palette entry standing for a
 // sidebar row: that row's icon stays still, because the row was not chosen.
 func (state *State) click(id gfx.ID, feedback bool) {
+	// fork: the status bar and the fork settings rows answer before any
+	// upstream dispatch learns their identities (status_bar.go).
+	if state.clickFork(id) {
+		return
+	}
 	if state.clickWorkspaceInline(id) {
 		return
 	}
@@ -2210,6 +2301,9 @@ func (state *State) click(id gfx.ID, feedback bool) {
 		return
 	}
 	if state.clickSessionLogs(id) {
+		return
+	}
+	if state.clickHTTPServer(id) {
 		return
 	}
 	if state.fileNotices.click(id) {
@@ -2262,6 +2356,12 @@ func (state *State) click(id gfx.ID, feedback bool) {
 	switch state.modal {
 	case modalPasteReview:
 		state.clickPasteReview(id)
+		return
+	case modalCutoverGuard:
+		state.clickCutoverGuard(id)
+		return
+	case modalNetTools:
+		state.clickNetTools(id)
 		return
 	case modalNewHost:
 		state.clickHostDialog(id)
@@ -2543,6 +2643,14 @@ func (state *State) click(id gfx.ID, feedback bool) {
 		state.clearBroadcast()
 		state.setActiveSection(sectionWorkspaces)
 		state.save()
+	case id == hitHTTPFile:
+		if session, ok := state.sessionByIDPointer(state.activeSessionID); ok {
+			state.releaseIdleSFTP(session)
+		}
+		state.clearBroadcast()
+		state.activeSection = sectionHTTPFile
+		state.httpFileEntered()
+		state.save()
 	case id == hitNewTab || id == hitVerticalTabsNew:
 		if state.terminalOnly {
 			state.openLocalTerminal()
@@ -2620,6 +2728,8 @@ func (state *State) click(id gfx.ID, feedback bool) {
 		state.importSSHConfig()
 	case id == hitLocalTerminalElevated:
 		state.startElevatedTerminal("")
+	case id == hitReloadPlatforms:
+		state.reloadPlatformTables()
 	case id == hitWindowLocalTerminal || id == hitHostsLocalTerminal:
 		state.openLocalTerminal()
 	case id == hitGitHub:
@@ -2633,7 +2743,7 @@ func (state *State) click(id gfx.ID, feedback bool) {
 		}
 		state.save()
 	case id == hitLogColoring:
-		if state.setHighlighting(!state.highlighting.on) {
+		if state.setHighlighting(state.highlighting.off) {
 			state.save()
 		}
 	case id == hitCommandPalette:
@@ -3832,6 +3942,9 @@ func (state *State) key(event gfx.KeyEvent) gfx.EventResult {
 		return result
 	}
 	if result := state.dashboardKey(event); result.Handled {
+		return result
+	}
+	if result, handled := state.httpFileKey(event); handled {
 		return result
 	}
 	if result := state.agentHostsKey(event); result.Handled {

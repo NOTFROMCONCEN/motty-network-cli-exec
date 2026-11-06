@@ -144,11 +144,7 @@ type aiSettings struct {
 }
 
 func defaultAISettings() aiSettings {
-<<<<<<< HEAD
-	return aiSettings{autoUpTo: risk.Low, maxSteps: 30, maxTargets: defaultAITargetLimit, contextLines: 60, maxTextBytes: attach.MaxTextBytes, redact: true, keepHistory: true, sendKey: aiSendOnEnter, mcpMode: gate.ModeObserve, agentMode: gate.ModeObserve}
-=======
-	return aiSettings{autoUpTo: risk.Low, maxSteps: 30, contextLines: 60, cliTimeoutSeconds: 60, maxTextBytes: attach.MaxTextBytes, redact: true, keepHistory: true, sendKey: aiSendOnEnter, mcpMode: gate.ModeObserve, agentMode: gate.ModeObserve}
->>>>>>> a388f36d (feat(ai): add a Net CLI timeout setting to assistant behaviour)
+	return aiSettings{autoUpTo: risk.Low, maxSteps: 30, maxTargets: defaultAITargetLimit, contextLines: 60, cliTimeoutSeconds: 60, maxTextBytes: attach.MaxTextBytes, redact: true, keepHistory: true, sendKey: aiSendOnEnter, mcpMode: gate.ModeObserve, agentMode: gate.ModeObserve}
 }
 
 // aiState is everything the assistant keeps in a window. It costs nothing until

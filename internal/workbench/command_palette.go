@@ -222,6 +222,7 @@ func (state *State) rebuildCommandPalette() {
 			entry.searchOnly = true
 		}
 	}
+	palette.add(messages.Tools.CLIPlatformReload, hitReloadPlatforms)
 	if state.deck.ActiveWorkspace() != 0 {
 		if full {
 			palette.add(messages.HostsPanel.Toggle, hitHostsPanel)
