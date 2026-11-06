@@ -196,6 +196,7 @@ func (state *State) rebuildCommandPalette() {
 		palette.add(messages.SSHConfigImport, hitImportSSHConfig)
 		palette.add(messages.Tools.ImportSessions, hitImportSessions)
 	}
+	palette.add(messages.Tools.CLIPlatformReload, hitReloadPlatforms)
 	if state.deck.ActiveWorkspace() != 0 {
 		if full {
 			palette.add(messages.HostsPanel.Toggle, hitHostsPanel)
