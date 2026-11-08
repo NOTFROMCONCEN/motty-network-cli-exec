@@ -934,7 +934,6 @@ func TestAIBehaviourChoicesPersistAndSurviveANewWindow(t *testing.T) {
 		}
 	}
 	want := aiSettings{autoUpTo: risk.High, maxSteps: 50, maxTargets: defaultAITargetLimit, contextLines: 120, maxTextBytes: 8 << 20, redact: false, keepHistory: false, mcpMode: gate.ModeObserve, agentMode: gate.ModeObserve}
-	want := aiSettings{autoUpTo: risk.High, maxSteps: 50, contextLines: 120, maxTextBytes: 8 << 20, cliTimeoutSeconds: 300, redact: false, keepHistory: false, mcpMode: gate.ModeObserve, agentMode: gate.ModeObserve}
 	if state.ai.settings != want {
 		t.Fatalf("settings = %+v, want %+v", state.ai.settings, want)
 	}
