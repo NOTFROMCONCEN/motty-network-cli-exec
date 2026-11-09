@@ -2373,6 +2373,14 @@ var traditionalTools = ToolsMessages{
 	TabbyVaultPreviewFmt:   "將匯入 %d 台新主機，可儲存 %d 個 SSH 密碼。已有密碼會保留。",
 	TabbyVaultSave:         "匯入並儲存認證資訊",
 
+	ImportXshellDirectory:   "Xshell 會話資料夾(以資料夾建立分組)…",
+	ImportXshellDirPicker:   "選擇 Xshell 會話資料夾",
+	ImportXshellDirTitle:    "從資料夾匯入 Xshell 會話",
+	ImportXshellDirDescFmt:  "在 %1$s 找到 %2$d 個會話;各會話按其所在子資料夾歸入分組。",
+	ImportXshellDirPrefix:   "分組前綴",
+	ImportXshellDirSubmit:   "匯入",
+	ImportXshellDirEmptyFmt: "在 %s 沒有找到可匯入的 Xshell 會話(.xsh)。",
+
 	BroadcastStart:            "開啟廣播輸入：同時輸入到目前分頁的所有已連線終端機",
 	BroadcastStop:             "停止廣播輸入",
 	BroadcastScopeAll:         "所有分頁",
