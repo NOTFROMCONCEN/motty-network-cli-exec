@@ -139,6 +139,8 @@ func (state *State) clickHostManagement(id gfx.ID) bool {
 		state.importHostCatalog()
 	case hitImportHostCatalogExcel:
 		state.importHostCatalogExcel()
+	case hitBatchAddPaste:
+		state.openBatchHostForm("")
 	default:
 		return false
 	}
