@@ -141,6 +141,9 @@ const (
 	iconScissors
 	// iconShield marks what runs with an administrator's rights.
 	iconShield
+	iconClipboardPaste
+	// iconHTTPFile is the HTTP file-server page's glyph.
+	iconHTTPFile
 )
 
 // terminalPage reports whether the window shows the panes of a workspace rather
@@ -159,7 +162,7 @@ func (state *State) paintsHostsPage() bool {
 	}
 	switch state.activeSection {
 	case sectionWorkspaces, sectionDashboard, sectionKeys, sectionForwards, sectionProxies,
-		sectionSettings, sectionKnownHosts, sectionNotes, sectionSnippets, sectionSessionLogs, sectionDebug:
+		sectionSettings, sectionKnownHosts, sectionNotes, sectionSnippets, sectionSessionLogs, sectionDebug, sectionHTTPFile:
 		return false
 	}
 	return true
@@ -323,7 +326,9 @@ func (state *State) Paint(canvas *gfx.Canvas, size gfx.Size) {
 	workspaceSlot := chrome.workspaceSlot
 	state.paintWindowBarParts(canvas, geometry.area)
 	state.paintWindowBarScrollbar(canvas)
-	if !fullPage && chrome.lockup != (ui.Box{}) {
+	// The intranet mode hides the logo: the slot is not declared either, so a
+	// stale place from the frame before must not be painted into.
+	if !fullPage && !state.intranetMode && chrome.lockup != (ui.Box{}) {
 		state.paintLockup(canvas, chrome.lockup.Rect())
 	}
 
@@ -335,6 +340,8 @@ func (state *State) Paint(canvas *gfx.Canvas, size gfx.Size) {
 		// the rail first so they can remain above it and nothing is clipped.
 		state.paintAIPanel(canvas, size)
 		state.paintCommandsDrawer(canvas)
+		// fork: the status bar keeps the strip under the drawer (status_bar.go).
+		state.paintStatusBar(canvas, size)
 	} else if fileManager {
 		state.paintSFTPTab(canvas, state.fileManagerPixelBounds(size))
 		state.paintAIPanel(canvas, size)
@@ -429,7 +436,9 @@ const tooltipGap = float32(10)
 // Window-bar metrics. The bar leaves what the platform keeps of the strip's two
 // ends (the canvas's TitlebarInsets: macOS's traffic lights, or the buttons Viva draws on
 // Windows and Linux) and starts barMargin inside what is left.
-const (
+// fork: variables so the interface-density choice (density.go) can tighten them;
+// the values are upstream's own.
+var (
 	barButtonSize = float32(28) // the square hit area of a window-bar button
 	barMargin     = float32(12)
 	barTabHeight  = float32(28)
@@ -673,6 +682,16 @@ func (state *State) scrollWindow(event gfx.ScrollEvent) gfx.EventResult {
 			return result
 		}
 	}
+	// The scheme drawer keeps its own offsets in the page, and a wheel over it
+	// reaches them through the page. A wheel anywhere else on the settings must
+	// not scroll the page behind the drawer, as a modal panel keeps the rest of
+	// the window still.
+	if state.schemeBrowserOpen && state.modal == modalNone && state.activeSection == sectionSettings {
+		if pointInRect(event.X, event.Y, state.scheme.body) {
+			return state.windowPage().Wheel(event)
+		}
+		return gfx.EventResult{Handled: true}
+	}
 	return state.windowPage().Wheel(event)
 }
 
@@ -752,7 +771,7 @@ func (state *State) declareShell(c ui.C) {
 			ui.Slot(c).Width(state.toolbarDockSideReserveFor(true, false)).Shrink(0)
 			cardLeft := float32(0)
 			if state.navigationRailShown() {
-				state.declareNavigation(c)
+				state.declareNavigation(c, chrome.shellHeight)
 			} else {
 				cardLeft = chrome.shellCardRight
 			}
@@ -1533,15 +1552,27 @@ type hostToggleBoxes struct {
 
 // declareNavigation declares the sidebar: the name of the application over the
 // pages, and the way to a shell on this computer and to the settings at the bottom.
-// A page the user hid from Settings keeps everything but its row here. With the
-// tabs down the sidebar, the page rows are part of the session list below them,
-// which declares them itself: the two scroll together, so a window too short for
-// both shows less of the list and never none of the sessions.
-func (state *State) declareNavigation(c ui.C) {
+// A page the user hid from Settings keeps everything but its row here.
+func (state *State) declareNavigation(c ui.C, height float32) {
 	m := state.messages
+
 	ui.Column(c).Width(navigationWidth).Shrink(0).Children(func() {
-		// The logo with the name beside it, painted into this slot after layout.
-		state.chrome.lockup = ui.Slot(c).Size(lockupWidth, lockupHeight).MarginSides(15, 0, 20, 0).Self(ui.Center)
+		// The logo with the name beside it, painted into this slot after
+		// layout. The intranet mode hides it; a gap keeps the first entry off
+		// the window's edge, and a short window drops it: this sidebar has one
+		// more entry than upstream's, and the entries below must stay on
+		// screen. The gap must not be a Spacer: a Spacer grows, and this
+		// column's trailing one already takes what the entries leave, so two
+		// of them would push the entries to the middle.
+		logoGap := float32(20)
+		if height < 640 {
+			logoGap = 0
+		}
+		if state.intranetMode {
+			ui.Spacer(c).Height(12)
+		} else {
+			state.chrome.lockup = ui.Slot(c).Size(lockupWidth, lockupHeight).MarginSides(15, 0, logoGap, 0).Self(ui.Center)
+		}
 		if !state.verticalTabsInRail() {
 			state.declareNavigationPages(c)
 		}
@@ -2055,6 +2086,7 @@ func (state *State) declareImportMenu(c ui.C, anchor ui.Box) {
 			id    gfx.ID
 			label string
 		}{
+			{hitBatchAddPaste, m.BatchAddMenu},
 			{hitImportSessions, m.Tools.ImportSessions},
 			{hitImportHostCatalog, m.ImportCatalog},
 			{hitImportSSHConfig, m.SSHConfigImport},
@@ -2718,9 +2750,14 @@ func (state *State) paintHostGroupTreeRow(canvas *gfx.Canvas, row, content gfx.R
 	state.paintIconButton(canvas, hitHostGroupMore.At(groupIndex), iconEllipsis, button, state.messages.HostGroupActions.Actions, false, iconButtonQuiet, pal.workspace)
 }
 
+// fork: variables so the interface-density choice (density.go) can tighten the
+// hosts rows; the values are upstream's own.
+var (
+	hostGroupRowHeight = float32(34)
+	hostRowHeight      = float32(48)
+)
+
 const (
-	hostGroupRowHeight = 34
-	hostRowHeight      = 48
 	// A list row's avatar and its two lines of text: the name above, the
 	// account below.
 	hostAvatarSize      = 30
@@ -2734,6 +2771,7 @@ const (
 
 	hostHeaderRowHeight = 28
 	hostHeaderRowGap    = 12
+)
 )
 
 // hostListHeight is the height of every row of the hosts list.
@@ -3064,6 +3102,8 @@ var lucideIcons = [...]gfx.Icon{
 	iconSFTPUploadDirectory: icons.SftpUploadFolder,
 	iconSFTPNewFile:         icons.SftpNewFile,
 	iconSFTPNewDirectory:    icons.SftpNewFolder,
+	iconClipboardPaste:      icons.ClipboardPaste,
+	iconHTTPFile:            icons.FileUp,
 }
 
 func paintIcon(canvas *gfx.Canvas, kind uint8, bounds gfx.Rect, foreground gfx.Color) {
@@ -3182,6 +3222,10 @@ func (state *State) declareDialogs(c ui.C) {
 		state.declareTerminalInputConfirm(c)
 	case modalPasteReview:
 		state.declarePasteReviewDialog(c)
+	case modalCutoverGuard:
+		state.declareCutoverGuardDialog(c)
+	case modalNetTools:
+		state.declareNetToolsDialog(c)
 	case modalRemoteClipboard:
 		state.declareRemoteClipboardDialog(c)
 	case modalFileTransfer:
