@@ -149,17 +149,14 @@ const (
 	iconPanelsTopLeft
 	// iconTerminalEncoding is the terminal character encoding switch glyph (文 ⇄ A).
 	iconTerminalEncoding
-<<<<<<< HEAD
 	// iconLatency is the network latency readout glyph (clock + ascending ping bars).
 	iconLatency
 	iconPodman
 	iconCodeXml
 	iconTags
-=======
 	iconClipboardPaste
 	// iconHTTPFile is the HTTP file-server page's glyph.
 	iconHTTPFile
->>>>>>> e524f516 (feat(hosts): paste a list of hosts and import an Xshell session directory)
 )
 
 // terminalPage reports whether the window shows the panes of a workspace rather
@@ -1849,11 +1846,9 @@ func (state *State) declareNavigation(c ui.C, height float32) {
 	m := state.messages
 
 	ui.Column(c).Width(navigationWidth).Shrink(0).Children(func() {
-<<<<<<< HEAD
 		// The logo with the name beside it, painted into this slot after layout.
 		if !state.appNavigationPagesHidden() {
 			state.chrome.lockup = ui.Slot(c).Size(lockupWidth, lockupHeight).MarginSides(15, 0, 20, 0).Self(ui.Center)
-=======
 		// The logo with the name beside it, painted into this slot after
 		// layout. The intranet mode hides it; a gap keeps the first entry off
 		// the window's edge, and a short window drops it: this sidebar has one
@@ -1869,7 +1864,6 @@ func (state *State) declareNavigation(c ui.C, height float32) {
 			ui.Spacer(c).Height(12)
 		} else {
 			state.chrome.lockup = ui.Slot(c).Size(lockupWidth, lockupHeight).MarginSides(15, 0, logoGap, 0).Self(ui.Center)
->>>>>>> e524f516 (feat(hosts): paste a list of hosts and import an Xshell session directory)
 		}
 		if !state.verticalTabsInRail() {
 			state.declareNavigationPages(c)
@@ -3355,12 +3349,10 @@ var (
 )
 
 const (
-<<<<<<< HEAD
 	hostGroupRowHeight  = 34
 	hostRowHeight       = 48
 	hostConnectionLight = float32(7)
-=======
->>>>>>> e524f516 (feat(hosts): paste a list of hosts and import an Xshell session directory)
+
 	// A list row's avatar and its two lines of text: the name above, the
 	// account below.
 	hostAvatarSize      = 30
@@ -3716,15 +3708,12 @@ var lucideIcons = [...]gfx.Icon{
 	iconSFTPNewFile:         icons.SftpNewFile,
 	iconSFTPNewDirectory:    icons.SftpNewFolder,
 	iconTerminalEncoding:    icons.TerminalEncoding,
-<<<<<<< HEAD
 	iconLatency:             icons.Latency,
 	iconPodman:              icons.Podman,
 	iconCodeXml:             icons.CodeXml,
 	iconTags:                icons.Tags,
-=======
 	iconClipboardPaste:      icons.ClipboardPaste,
 	iconHTTPFile:            icons.FileUp,
->>>>>>> e524f516 (feat(hosts): paste a list of hosts and import an Xshell session directory)
 }
 
 func paintIcon(canvas *gfx.Canvas, kind uint8, bounds gfx.Rect, foreground gfx.Color) {
