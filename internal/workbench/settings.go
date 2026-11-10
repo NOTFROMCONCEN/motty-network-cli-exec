@@ -800,6 +800,8 @@ func (state *State) clickSettings(id gfx.ID) bool {
 	case hitSettingsSSHDebugToggle:
 		state.setSSHDebugLog(!state.sshDebugLogEnabled())
 		changed = true
+	case hitSettingsIntranetMode:
+		changed = state.setIntranetMode(!state.intranetMode)
 	case hitSettingsStartupHosts:
 		state.clickStartupHosts(id)
 	case hitSettingsSSHSyncToggle, hitSettingsSSHSyncFile, hitSettingsSSHSyncReset, hitSettingsSSHSyncNow:
