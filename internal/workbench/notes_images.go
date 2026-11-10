@@ -21,6 +21,7 @@ import (
 	"github.com/vivaui/viva/components"
 	"github.com/vivaui/viva/gfx"
 	"github.com/vivaui/viva/markdown"
+	"motty/internal/netguard"
 )
 
 var hitNoteLoadImages = tree.ID(notesHits, "load-images")
@@ -203,6 +204,9 @@ func fetchNoteImage(ctx context.Context, ref noteImageRef) (gfx.Bitmap, error) {
 		return decodeNoteImage(file, ref.destination)
 	}
 	url := ref.destination
+	if err := netguard.CheckURL(url); err != nil {
+		return gfx.Bitmap{}, err
+	}
 	req, err := http.NewRequestWithContext(ctx, http.MethodGet, url, nil)
 	if err != nil {
 		return gfx.Bitmap{}, err

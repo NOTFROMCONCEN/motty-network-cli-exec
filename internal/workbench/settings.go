@@ -824,6 +824,8 @@ func (state *State) clickSettings(id gfx.ID) bool {
 	case hitSettingsMonitorAutoOpen:
 		state.monitorPanelAutoOpen = !state.monitorPanelAutoOpen
 		changed = true
+	case hitSettingsIntranetMode:
+		changed = state.setIntranetMode(!state.intranetMode)
 	case hitSettingsStartupHosts:
 		state.clickStartupHosts(id)
 	case hitSettingsSSHSyncToggle, hitSettingsSSHSyncFile, hitSettingsSSHSyncReset, hitSettingsSSHSyncNow:

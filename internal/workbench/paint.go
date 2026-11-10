@@ -154,15 +154,15 @@ const (
 	iconPanelsTopLeft
 	// iconTerminalEncoding is the terminal character encoding switch glyph (文 ⇄ A).
 	iconTerminalEncoding
+	iconClipboardPaste
+	// iconHTTPFile is the HTTP file-server page's glyph.
+	iconHTTPFile
 	// iconLatency is the network latency readout glyph (clock + ascending ping bars).
 	iconLatency
 	iconPodman
 	iconContainerd
 	iconCodeXml
 	iconTags
-	iconClipboardPaste
-	// iconHTTPFile is the HTTP file-server page's glyph.
-	iconHTTPFile
 )
 
 // terminalPage reports whether the window shows the panes of a workspace rather
@@ -181,7 +181,7 @@ func (state *State) paintsHostsPage() bool {
 	}
 	switch state.activeSection {
 	case sectionWorkspaces, sectionDashboard, sectionKeys, sectionForwards, sectionProxies,
-		sectionSettings, sectionKnownHosts, sectionNotes, sectionSnippets, sectionSessionLogs, sectionDebug, sectionHTTPFile:
+		sectionSettings, sectionKnownHosts, sectionNotes, sectionSnippets, sectionSessionLogs, sectionDebug:
 		return false
 	}
 	return true
@@ -373,9 +373,7 @@ func (state *State) Paint(canvas *gfx.Canvas, size gfx.Size) {
 	workspaceSlot := chrome.workspaceSlot
 	state.paintWindowBarParts(canvas, geometry.area)
 	state.paintWindowBarScrollbar(canvas)
-	// The intranet mode hides the logo: the slot is not declared either, so a
-	// stale place from the frame before must not be painted into.
-	if !fullPage && !state.intranetMode && chrome.lockup != (ui.Box{}) {
+	if !fullPage && chrome.lockup != (ui.Box{}) {
 		state.paintLockup(canvas, chrome.lockup.Rect())
 	}
 
@@ -386,8 +384,6 @@ func (state *State) Paint(canvas *gfx.Canvas, size gfx.Size) {
 		// the rail first so they can remain above it and nothing is clipped.
 		state.paintAIPanel(canvas, size)
 		state.paintCommandsDrawer(canvas)
-		// fork: the status bar keeps the strip under the drawer (status_bar.go).
-		state.paintStatusBar(canvas, size)
 	} else if fileManager {
 		state.paintSFTPTab(canvas, state.fileManagerPixelBounds(size))
 		state.paintAIPanel(canvas, size)
@@ -429,7 +425,6 @@ func (state *State) Paint(canvas *gfx.Canvas, size gfx.Size) {
 	state.requestLoginCommandFrames(canvas)
 	state.requestInjectionFrames(canvas)
 	state.requestIdleKeepAliveFrames(canvas)
-	state.requestPlatformDetectFrames(canvas)
 	state.paintLocalProxyFocus(canvas)
 	state.transfers.recordHoverPointer(canvas)
 	// Last, so a tooltip is never covered by what it describes.
@@ -500,9 +495,7 @@ const tooltipGap = float32(10)
 // Window-bar metrics. The bar leaves what the platform keeps of the strip's two
 // ends (the canvas's TitlebarInsets: macOS's traffic lights, or the buttons Viva draws on
 // Windows and Linux) and starts barMargin inside what is left.
-// fork: variables so the interface-density choice (density.go) can tighten them;
-// the values are upstream's own.
-var (
+const (
 	barButtonSize = float32(28) // the square hit area of a window-bar button
 	barMargin     = float32(12)
 	barTabHeight  = float32(28)
@@ -2731,7 +2724,6 @@ func (state *State) declareImportMenu(anchor ui.Box) {
 			id    gfx.ID
 			label string
 		}{
-			{hitBatchAddPaste, m.BatchAddMenu},
 			{hitImportSessions, m.Tools.ImportSessions},
 			{hitImportHostCatalog, m.ImportCatalog},
 			{hitImportHostCatalogExcel, m.ImportCatalogExcel},
@@ -3400,13 +3392,6 @@ func (state *State) paintHostGroupTreeRow(canvas *gfx.Canvas, row, content gfx.R
 	state.paintIconButton(canvas, hitHostGroupMore.At(groupIndex), iconEllipsis, button, state.messages.HostGroupActions.Actions, false, iconButtonQuiet, pal.workspace)
 }
 
-// fork: variables so the interface-density choice (density.go) can tighten the
-// hosts rows; the values are upstream's own.
-var (
-	hostGroupRowHeight = float32(34)
-	hostRowHeight      = float32(48)
-)
-
 const (
 	hostConnectionLight = float32(7)
 	// A list row's avatar and its two lines of text: the name above, the
@@ -3421,13 +3406,9 @@ const (
 	// hostCheckLead is the air left of a host row's checkbox; the select-all box
 	// over the list starts at the same distance so the two line up.
 	hostCheckLead = 10
-)
 
-// fork: variables so the interface-density choice (density.go) can tighten the
-// hosts header; the values are upstream's own.
-var (
-	hostHeaderRowHeight = float32(28)
-	hostHeaderRowGap    = float32(12)
+	hostHeaderRowHeight = 28
+	hostHeaderRowGap    = 12
 )
 
 // hostListHeight is the height of every row of the hosts list.
@@ -3772,13 +3753,13 @@ var lucideIcons = [...]gfx.Icon{
 	iconSFTPNewFile:         icons.SftpNewFile,
 	iconSFTPNewDirectory:    icons.SftpNewFolder,
 	iconTerminalEncoding:    icons.TerminalEncoding,
+	iconClipboardPaste:      icons.ClipboardPaste,
+	iconHTTPFile:            icons.FileUp,
 	iconLatency:             icons.Latency,
 	iconPodman:              icons.Podman,
 	iconContainerd:          icons.Containerd,
 	iconCodeXml:             icons.CodeXml,
 	iconTags:                icons.Tags,
-	iconClipboardPaste:      icons.ClipboardPaste,
-	iconHTTPFile:            icons.FileUp,
 }
 
 func paintIcon(canvas *gfx.Canvas, kind uint8, bounds gfx.Rect, foreground gfx.Color) {
