@@ -134,6 +134,9 @@ func TestEverySavedStateFieldIsSharedOrKeptOnThisDevice(t *testing.T) {
 		// history: the strings can name hosts, paths or secrets, and another
 		// device keeps its own.
 		"terminal_find_history": true,
+		// So does the intranet mode: whether this machine keeps itself off the
+		// internet is a local decision, never a setting to carry to others.
+		"intranet_mode": true,
 	}
 	entity := map[string]bool{}
 	for _, field := range entityFields {
