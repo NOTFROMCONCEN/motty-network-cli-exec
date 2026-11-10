@@ -108,6 +108,9 @@ func TestEverySavedStateFieldIsSharedOrKeptOnThisDevice(t *testing.T) {
 		// Ligatures depend on the font this computer has installed, which is
 		// its own choice, like the font itself.
 		"terminal_ligatures_off": true,
+		// So does the intranet mode: whether this machine keeps itself off the
+		// internet is a local decision, never a setting to carry to others.
+		"intranet_mode": true,
 	}
 	entity := map[string]bool{}
 	for _, field := range entityFields {
