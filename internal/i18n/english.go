@@ -118,6 +118,7 @@ var EnglishMessages = Messages{
 	Monitor:        englishMonitor,
 	Dashboard:      englishDashboard,
 	SessionLogs:    englishSessionLogs,
+	HTTPFile:       englishHTTPFile,
 	SFTPWindow: SFTPWindowMessages{
 		LocalPlaces: "Favorites and places", DirectoryFavorites: "Folder favorites", CommonFolders: "Quick access", LocalDrives: "Drives", FavoriteAdd: "Bookmark current folder", FavoriteEdit: "Edit folder bookmark", FavoriteRemove: "Remove", FavoriteLimit: "The folder bookmark limit has been reached. Remove an unused bookmark first.",
 		FavoritePairLocal: "Also open the local directory", FavoritePairRemote: "Also open the server directory", FavoriteSync: "Enable synchronized browsing when opened",
@@ -222,6 +223,7 @@ var EnglishMessages = Messages{
 
 	NavHosts:                  "Hosts",
 	NavWorkspaces:             "Workspaces",
+	NavHTTPFile:               "File Server",
 	NavKeychain:               "Keychain",
 	NavProxies:                "Jump Routes",
 	NavSnippets:               "Snippets",
