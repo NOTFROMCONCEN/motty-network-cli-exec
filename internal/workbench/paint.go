@@ -136,6 +136,8 @@ const (
 	iconSFTPNewFile
 	iconSFTPNewDirectory
 	iconClipboardPaste
+	// iconHTTPFile is the HTTP file-server page's glyph.
+	iconHTTPFile
 )
 
 // terminalPage reports whether the window shows the panes of a workspace rather
@@ -154,7 +156,7 @@ func (state *State) paintsHostsPage() bool {
 	}
 	switch state.activeSection {
 	case sectionWorkspaces, sectionDashboard, sectionKeys, sectionForwards, sectionProxies,
-		sectionSettings, sectionKnownHosts, sectionNotes, sectionSnippets, sectionSessionLogs, sectionDebug:
+		sectionSettings, sectionKnownHosts, sectionNotes, sectionSnippets, sectionSessionLogs, sectionDebug, sectionHTTPFile:
 		return false
 	}
 	return true
@@ -1488,6 +1490,7 @@ type hostToggleBoxes struct {
 // A page the user hid from Settings keeps everything but its row here.
 func (state *State) declareNavigation(c ui.C) {
 	m := state.messages
+
 	ui.Column(c).Width(navigationWidth).Shrink(0).Children(func() {
 		// The logo with the name beside it, painted into this slot after
 		// layout. The intranet mode hides it; a small spacer keeps the first
@@ -2997,6 +3000,7 @@ var lucideIcons = [...]gfx.Icon{
 	iconClock:               icons.Clock3,
 	iconFollowFolder:        icons.LocateFixed,
 	iconClipboardPaste:      icons.ClipboardPaste,
+	iconHTTPFile:            icons.FileUp,
 }
 
 func paintIcon(canvas *gfx.Canvas, kind uint8, bounds gfx.Rect, foreground gfx.Color) {
@@ -3221,7 +3225,8 @@ func (state *State) declareHostDialog(c ui.C) {
 		Scope: dialogScope, CloseID: hitDialogClose, InitialFocusID: hitDialogLabel,
 	})
 	dialog.Body(func() { state.declareHostFormBody(c, title) })
-	dialog.Footer(func() { state.declareHostDialogFooter(c, m.Cancel, submit) })}
+	dialog.Footer(func() { state.declareHostDialogFooter(c, m.Cancel, submit) })
+}
 
 // declareHostDialogFooter declares the form's footer: the Test connection
 // button and what the last test found at the left, and the dialog's own
