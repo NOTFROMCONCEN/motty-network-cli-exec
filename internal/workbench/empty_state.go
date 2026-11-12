@@ -68,6 +68,8 @@ func (state *State) declareCatalogSection() {
 		state.declareDashboardWorkspace()
 	case sectionNotes:
 		state.declareNotesWorkspace()
+	case sectionHTTPFile:
+		state.declareHTTPServerWorkspace()
 	}
 }
 
