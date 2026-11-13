@@ -118,7 +118,6 @@ var ChineseMessages = Messages{
 	Monitor:        chineseMonitor,
 	Dashboard:      chineseDashboard,
 	SessionLogs:    chineseSessionLogs,
-	HTTPFile:       chineseHTTPFile,
 	SFTPWindow: SFTPWindowMessages{
 		LocalPlaces: "收藏与快捷位置", DirectoryFavorites: "目录收藏", CommonFolders: "常用目录", LocalDrives: "磁盘", FavoriteAdd: "收藏当前目录", FavoriteEdit: "编辑收藏", FavoriteRemove: "移除收藏", FavoriteLimit: "目录收藏已达上限，请先移除不再使用的收藏。",
 		FavoritePairLocal: "同时打开本地目录", FavoritePairRemote: "同时打开服务器目录", FavoriteSync: "打开时启用同步浏览",
@@ -223,7 +222,6 @@ var ChineseMessages = Messages{
 
 	NavHosts:                  "主机",
 	NavWorkspaces:             "工作区",
-	NavHTTPFile:               "文件服务器",
 	NavKeychain:               "密钥链",
 	NavProxies:                "跳板路由",
 	NavSnippets:               "快捷命令",
