@@ -876,6 +876,7 @@ func (state *State) paintConnectionSettings(page *settingsPage) {
 				func() { state.save() }, nil)
 			page.toggleRow(messages.SettingsMonitorAutoOpen, "", state.monitorPanelAutoOpen, hitSettingsMonitorAutoOpen)
 			state.paintStartupSettings(page)
+			state.paintJumpSettings(page)
 			state.paintSSHAgentRow(page)
 			settingsChoiceRow(page, messages.SettingsNetworkProxy, messages.SettingsNetworkProxyDescription, &state.networkProxy, settingsNetworkProxyChoices[:], state.settingsNetworkProxyLabel,
 				func() { state.save() }, nil)
