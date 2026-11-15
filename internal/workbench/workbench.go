@@ -571,7 +571,6 @@ type State struct {
 	tabNumbers             bool // each tab shows its place number next to the name
 	// hiddenNav is the set of page rows the sidebar leaves out. Hiding is the
 	// entry only: the page keeps its section, shortcuts and command entry.
-<<<<<<< upstream
 	hiddenNav navHidden
 	// terminalOnly is the terminal-only interface: the window keeps its local
 	// terminals and leaves out every page, panel and tool of host management
@@ -583,9 +582,6 @@ type State struct {
 	elevated           bool
 	elevatedShell      string
 	sidebarEditor      sidebarSettingsUI
-=======
-	hiddenNav     navHidden
-	sidebarEditor sidebarSettingsUI
 	// intranetMode keeps this machine off the internet's back: the features
 	// that call out on their own — update checks, cloud sync, the assistant —
 	// reach only local and private hosts, and the logo stays hidden. It is
@@ -602,7 +598,6 @@ type State struct {
 		// shown says the last paint declared the menu, so closing it saves once.
 		shown bool
 	}
->>>>>>> fork
 	verticalTabs       verticalTabs
 	tabMenu            tabMenu
 	hostMenu           hostMenu
@@ -1508,17 +1503,13 @@ func New(options Options) *State {
 // loadApplicationProfile runs once per window, after the profile can be read.
 func (state *State) loadApplicationProfile() {
 	state.initKnownHosts()
-<<<<<<< upstream
 	if !state.elevated {
 		state.initSecrets()
 	}
-=======
-	state.initSecrets()
 
 	// The user's platform tables must be installed before the saved hosts are
 	// decoded: a host may name one, and an unknown id must not drop it.
 	state.loadPlatformTables()
->>>>>>> fork
 	state.starting = true
 	// A fresh window's completion is the automatic list: the menu opens as the
 	// user types, and the inline suggestion is a choice in Settings. Capturing
@@ -1529,12 +1520,7 @@ func (state *State) loadApplicationProfile() {
 	state.initForwardList()
 	state.initProxyList()
 	state.configDefaults = defaultsOf(state.snapshot())
-<<<<<<< upstream
 	config, saved, configBase, report, err := state.openProfile()
-=======
-	config, saved, configBase, report, err := openConfig(state.options.StatePath, state.windowID)
-	configBase.preserveWindowFrame = !state.winChrome.remember
->>>>>>> fork
 	state.config, state.configBase = config, configBase
 	if config != nil && state.secrets.vault != nil {
 		state.secrets.vault.SetStamper(func() (string, error) {
@@ -2448,13 +2434,10 @@ func (state *State) click(id gfx.ID, feedback bool) {
 		state.openHostDialog()
 	case id == hitImportSSHConfig:
 		state.importSSHConfig()
-<<<<<<< upstream
 	case id == hitLocalTerminalElevated:
 		state.startElevatedTerminal("")
-=======
 	case id == hitReloadPlatforms:
 		state.reloadPlatformTables()
->>>>>>> fork
 	case id == hitLocalTerminal || id == hitWindowLocalTerminal:
 		state.openLocalTerminal()
 	case id == hitGitHub:
