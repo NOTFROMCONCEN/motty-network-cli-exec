@@ -25,6 +25,7 @@ var (
 	hitVerticalTabGroups               = tree.Sub(shellHits, tree.Name("vertical-tab-group"))
 )
 
+<<<<<<< upstream
 const (
 	verticalTabsWidth    = navigationWidth
 	verticalTabsMinWidth = float32(140)
@@ -33,6 +34,16 @@ const (
 	verticalTabHeight    = float32(34)
 	verticalTabsHeader   = float32(40)
 	verticalTabsFooter   = float32(42)
+=======
+// fork: variables so the interface-density choice (density.go) can tighten the
+// sidebar's column; the values are upstream's own.
+var (
+	verticalTabsWidth  = navigationWidth
+	verticalTabsRail   = float32(48)
+	verticalTabHeight  = float32(34)
+	verticalTabsHeader = float32(40)
+	verticalTabsFooter = float32(42)
+>>>>>>> fork
 	// verticalTabsNavInset is the room the sidebar list keeps from each side of
 	// the navigation rail when it is declared inside it.
 	verticalTabsNavInset = float32(9)

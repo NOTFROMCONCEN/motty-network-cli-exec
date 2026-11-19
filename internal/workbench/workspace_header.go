@@ -15,8 +15,11 @@ import (
 // three so the bar reads as a row.
 const workspaceHeaderLabelSize = float32(13)
 
+// fork: a variable so the interface-density choice (density.go) can tighten the
+// header; the value is upstream's own.
+var workspaceHeaderHeight = float32(38)
+
 const (
-	workspaceHeaderHeight       = float32(38)
 	workspaceHeaderButtonHeight = float32(30)
 )
 
