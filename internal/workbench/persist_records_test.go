@@ -82,6 +82,9 @@ func TestEverySavedStateFieldIsSharedOrKeptOnThisDevice(t *testing.T) {
 		// preference to sync.
 		"commands_shown": true, "commands_side": true, "commands_sort": true, "commands_hidden_groups": true, "commands_collapsed_groups": true, "commands_width": true,
 		"commands_rows": true, "commands_sidebar_left": true,
+		// fork: the terminal status bar, the interface density and the folded
+		// tool rail are this window's own look; another device keeps its own.
+		"status_bar_on": true, "compact_density": true, "toolbar_rail_folded": true,
 		// The shells a computer hides from its pickers name this machine's own
 		// programs and distributions; another device hides its own.
 		"hidden_shells": true,
