@@ -26,10 +26,15 @@ var (
 	hitHostViewTree = tree.ID(hostGridHits, "host-view-tree")
 )
 
+// fork: variables so the interface-density choice (density.go) can tighten the
+// cards; the values are upstream's own.
+var (
+	hostCardMinWidth = float32(280)
+	hostCardHeight   = float32(64)
+	hostCardGap      = float32(12)
+)
+
 const (
-	hostCardMinWidth      = float32(280)
-	hostCardHeight        = float32(64)
-	hostCardGap           = float32(12)
 	hostGridHeader        = float32(42)
 	hostGridSectionHeader = float32(30)
 )
