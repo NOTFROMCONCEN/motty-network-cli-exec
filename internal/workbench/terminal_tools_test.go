@@ -670,10 +670,13 @@ func BenchmarkPrepareALogLine(b *testing.B) {
 	}
 }
 
-// A custom color still overrides the built-in color after a restart.
+// A custom color still overrides the built-in color after a restart. The fork
+// gates the whole coloring behind the eye switch (off until asked), so the
+// switch is turned on first — a state with it off paints nothing by design.
 func TestAHighlightRuleWithAnExplicitColorIsKeptAcrossRestarts(t *testing.T) {
 	_, options := newWorld(t)
 	state := newTestState(t, options)
+	state.setHighlighting(true)
 	const level = "INFO"
 	ink := highlight.RGB(0x50, 0xfa, 0x7b)
 	state.highlighting.rules = []highlightRule{{Pattern: level, Color: ink}}
