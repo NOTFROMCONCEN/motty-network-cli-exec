@@ -247,9 +247,9 @@ var (
 	hitSettingsShareToggle              = tree.ID(settingsHits, "settings-share")
 	hitSettingsVaultForget              = tree.ID(settingsHits, "settings-vault-forget")
 	hitSettingsVaultConvert             = tree.ID(settingsHits, "settings-vault-convert")
-	hitSettingsIntranetMode    = tree.ID(settingsHits, "settings-intranet-mode")
-	hitSettingsJumpMode        = tree.ID(settingsHits, "settings-jump-mode")
-	hitSettingsJumpHosts       = tree.ID(settingsHits, "settings-jump-hosts")
+	hitSettingsIntranetMode             = tree.ID(settingsHits, "settings-intranet-mode")
+	hitSettingsJumpMode                 = tree.ID(settingsHits, "settings-jump-mode")
+	hitSettingsJumpHosts                = tree.ID(settingsHits, "settings-jump-hosts")
 )
 
 // Jump-host routing: its page and dialog.
