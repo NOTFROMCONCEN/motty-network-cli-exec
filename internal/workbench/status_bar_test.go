@@ -118,12 +118,12 @@ func TestStatusBarNamesADialingSession(t *testing.T) {
 	state, session := statusBarState(t)
 	session.phase = sshconn.PhaseAuthenticating
 	_, canvasTexts := paintedTexts(state)
-	if !containsText(canvasTexts, state.messages.Fork.StatusBarAuthenticating) {
+	if !statusBarContainsText(canvasTexts, state.messages.Fork.StatusBarAuthenticating) {
 		t.Errorf("an authenticating session's bar does not say %q", state.messages.Fork.StatusBarAuthenticating)
 	}
 	session.phase = sshconn.PhaseConnected
 	_, canvasTexts = paintedTexts(state)
-	if containsText(canvasTexts, state.messages.Fork.StatusBarAuthenticating) {
+	if statusBarContainsText(canvasTexts, state.messages.Fork.StatusBarAuthenticating) {
 		t.Error("a connected session's bar still says it is authenticating")
 	}
 }
@@ -137,7 +137,7 @@ func TestStatusBarNamesADeviceCLISession(t *testing.T) {
 		t.Fatal("a network-CLI session's bar names no platform")
 	}
 	_, canvasTexts := paintedTexts(state)
-	if !containsText(canvasTexts, label) {
+	if !statusBarContainsText(canvasTexts, label) {
 		t.Errorf("the bar does not show the platform label %q", label)
 	}
 	// A shell session stays quiet about the fork's machinery.
@@ -147,7 +147,7 @@ func TestStatusBarNamesADeviceCLISession(t *testing.T) {
 	}
 }
 
-func containsText(texts []string, want string) bool {
+func statusBarContainsText(texts []string, want string) bool {
 	for _, text := range texts {
 		if text == want {
 			return true
