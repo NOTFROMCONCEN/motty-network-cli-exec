@@ -497,6 +497,7 @@ type ToolsMessages struct {
 	FieldLine              string
 	FieldLinePlaceholder   string
 	FieldBaudRates         string
+	SerialBaudAuto         string
 	FieldFlow              string
 	FlowNone               string
 	FlowHardware           string
@@ -510,6 +511,8 @@ type ToolsMessages struct {
 	ErrSerialDevice        string
 	TelnetPlaintext        string
 	SerialOpenedFmt        string
+	SerialAutoOpenedFmt    string
+	SerialAutoFallbackFmt  string
 
 	// File transfer over the terminal (ZMODEM).
 	TransferSentFmt               string

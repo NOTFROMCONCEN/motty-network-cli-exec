@@ -639,13 +639,19 @@ func defaultPortText(protocol hostProtocol) string {
 // keeping the frame the line names. A line that does not parse keeps what
 // follows its first word, so mistyping the rate does not cost the frame.
 func (editor *hostEditor) chooseBaud(baud string) {
-	rate, err := strconv.Atoi(baud)
-	if err != nil {
-		return
+	var targetBaud int32
+	if strings.EqualFold(baud, serial.AutoBaudKeyword) {
+		targetBaud = serial.AutoBaud
+	} else {
+		rate, err := strconv.Atoi(baud)
+		if err != nil {
+			return
+		}
+		targetBaud = int32(rate)
 	}
 	line := editor.value(fieldPort)
 	if settings, err := serial.ParseLine(line, editor.flow); err == nil {
-		settings.Baud = int32(rate)
+		settings.Baud = targetBaud
 		line = settings.String()
 	} else if fields := strings.FieldsFunc(line, serialLineSeparator); len(fields) > 1 {
 		line = baud + " " + strings.Join(fields[1:], " ")
