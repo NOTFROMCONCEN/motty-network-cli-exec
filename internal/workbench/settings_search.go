@@ -411,6 +411,7 @@ func (state *State) eachSettingsEntry(add func(settingsEntry)) {
 
 	row(settingsAssistant, ai.ProvidersTitle, ai.Description)
 	row(settingsAssistant, ai.ModelsTitle, "")
+<<<<<<< HEAD
 	row(settingsAssistant, ai.AutoRun, ai.AutoRunDesc)
 	row(settingsAssistant, ai.MaxSteps, ai.MaxStepsDesc)
 	row(settingsAssistant, ai.TargetLimit, ai.TargetLimitDesc)
@@ -419,6 +420,20 @@ func (state *State) eachSettingsEntry(add func(settingsEntry)) {
 	row(settingsAssistant, ai.Redact, ai.RedactDesc)
 	row(settingsAssistant, ai.History, ai.HistoryDesc)
 	row(settingsAssistant, ai.ClearHistory, ai.ClearHistoryDesc)
+=======
+	group(settingsAssistant, ai.BehaviourTitle, ai.AutoRun, ai.AutoRunDesc)
+	group(settingsAssistant, ai.BehaviourTitle, ai.MaxSteps, ai.MaxStepsDesc)
+	group(settingsAssistant, ai.BehaviourTitle, ai.ContextLines, ai.ContextLinesDesc)
+<<<<<<< HEAD
+	group(settingsAssistant, ai.BehaviourTitle, ai.SendKey, "")
+	group(settingsAssistant, ai.BehaviourTitle, ai.CLITimeout, ai.CLITimeoutDesc)
+=======
+	group(settingsAssistant, ai.BehaviourTitle, ai.CLITimeout, ai.CLITimeoutDesc)
+>>>>>>> a6621e2b (feat(ai): add a Net CLI timeout setting to assistant behaviour)
+	group(settingsAssistant, ai.BehaviourTitle, ai.Redact, ai.RedactDesc)
+	group(settingsAssistant, ai.BehaviourTitle, ai.History, ai.HistoryDesc)
+	group(settingsAssistant, ai.BehaviourTitle, ai.ClearHistory, ai.ClearHistoryDesc)
+>>>>>>> a388f36d (feat(ai): add a Net CLI timeout setting to assistant behaviour)
 
 	row(settingsMCP, ai.MCPEnable, ai.MCPEnableDesc)
 	group(settingsMCP, ai.MCPHTTPTitle, ai.MCPHTTPTitle, ai.MCPHTTPDescription)

@@ -846,6 +846,7 @@ func sendText(data string) string {
 		}
 		return r
 	}, data)
+}
 
 // sessionExec reports how a session executes commands: the shell mode unless
 // its Sessions entry says network CLI. A session that is not listed at all
