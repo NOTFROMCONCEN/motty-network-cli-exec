@@ -389,14 +389,14 @@ func TestTheSettingsMasterSwitchTurnsLogColoringOnAndOff(t *testing.T) {
 		t.Fatal("coloring is on although it ships off")
 	}
 	state.Click(hitSettings)
-	state.Click(hitSettingsHighlightMaster)
+	state.Click(hitSettingsHighlightToggle)
 	if state.highlights.Empty() {
 		t.Fatal("the settings master switch did not turn coloring on")
 	}
 	if restarted := newTestState(t, options); restarted.highlights.Empty() {
 		t.Fatal("the choice was not kept")
 	}
-	state.Click(hitSettingsHighlightMaster)
+	state.Click(hitSettingsHighlightToggle)
 	if !state.highlights.Empty() {
 		t.Fatal("the settings master switch did not turn coloring off")
 	}
@@ -405,9 +405,11 @@ func TestTheSettingsMasterSwitchTurnsLogColoringOnAndOff(t *testing.T) {
 	}
 }
 
-// The restore cap is the older, larger one: a saved set written before the
-// built-in logcolor pack shrank the compile budget keeps every rule it can,
-// instead of silently dropping a user's rules to the new, smaller cap.
+// A saved set larger than the budget keeps every user rule the cap allows
+// instead of silently dropping them, and the shipped presets take their place
+// beside them. (The fork once restored to an older, larger cap of its own; the
+// preset-aware restore now lists the presets in the same list, so the user's
+// rules are counted apart from them.)
 func TestARestoredRuleSetKeepsUpToTheOlderCap(t *testing.T) {
 	_, options := newWorld(t)
 	saved := savedState{Hosts: sampleHosts}
@@ -418,8 +420,11 @@ func TestARestoredRuleSetKeepsUpToTheOlderCap(t *testing.T) {
 		t.Fatal(err)
 	}
 	state := newTestState(t, options)
-	if len(state.highlighting.rules) != maxRestoredHighlightRules {
-		t.Fatalf("restored %d rules, want the older cap %d", len(state.highlighting.rules), maxRestoredHighlightRules)
+	if got := state.customHighlightCount(); got != maxCustomHighlightRules {
+		t.Fatalf("restored %d user rules, want the cap %d", got, maxCustomHighlightRules)
+	}
+	if want := maxCustomHighlightRules + len(highlight.Presets()); len(state.highlighting.rules) != want {
+		t.Fatalf("restored %d rules total, want %d (cap + presets)", len(state.highlighting.rules), want)
 	}
 }
 

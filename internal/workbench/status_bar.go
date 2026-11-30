@@ -186,7 +186,7 @@ func (state *State) clickFork(id gfx.ID) bool {
 	if id == hitStatusBarLogColor {
 		// The eye is the toolbar's log-coloring entry by another door: same
 		// state, same hint, same save.
-		if state.setHighlighting(!state.highlighting.on) {
+		if state.setHighlighting(state.highlighting.off) {
 			state.save()
 		}
 		return true
