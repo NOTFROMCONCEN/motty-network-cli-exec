@@ -338,4 +338,164 @@ func TestStartRefusesSettingsThatCannotWork(t *testing.T) {
 	if _, err := Start(context.Background(), Config{Device: "x", Settings: Settings{Baud: 1}}); err == nil {
 		t.Fatal("a 1 baud line was accepted")
 	}
+	if _, err := Start(Config{Device: "x", Settings: Settings{Baud: AutoBaud, DataBits: 8, StopBits: 1}}); err == nil {
+		t.Fatal("Start accepted AutoBaud without probing")
+	}
+}
+
+func TestParseLineAutoBaud(t *testing.T) {
+	for _, test := range []struct {
+		text string
+		want Settings
+		str  string
+		bad  bool
+	}{
+		{"auto", Settings{Baud: AutoBaud, DataBits: 8, StopBits: 1}, "auto 8N1", false},
+		{"AUTO 7E2", Settings{Baud: AutoBaud, DataBits: 7, Parity: ParityEven, StopBits: 2}, "auto 7E2", false},
+		{"0 8N1", Settings{}, "", true},
+	} {
+		got, err := ParseLine(test.text, FlowNone)
+		if (err != nil) != test.bad {
+			t.Fatalf("ParseLine(%q) err=%v, bad=%v", test.text, err, test.bad)
+		}
+		if !test.bad {
+			if got != test.want || !got.IsAutoBaud() || got.String() != test.str {
+				t.Fatalf("ParseLine(%q) = %+v (%q), want %+v (%q)", test.text, got, got.String(), test.want, test.str)
+			}
+		}
+	}
+}
+
+func TestScoreProbeOutput(t *testing.T) {
+	if got := scoreProbeOutput(nil); got != probeNone {
+		t.Fatalf("empty = %v", got)
+	}
+	if got := scoreProbeOutput([]byte{'x'}); got != probeNone {
+		t.Fatalf("single byte = %v, want none", got)
+	}
+	if got := scoreProbeOutput([]byte{0xfe, 0x00, 0x81, 'a', 0xff, 0x02}); got != probeNone {
+		t.Fatalf("garbled bytes = %v, want none", got)
+	}
+	if got := scoreProbeOutput([]byte("\r\n")); got != probeWeak {
+		t.Fatalf("newline echo = %v, want weak", got)
+	}
+	if got := scoreProbeOutput([]byte("\r\n<Huawei>")); got != probeStrong {
+		t.Fatalf("prompt = %v, want strong", got)
+	}
+	if got := scoreProbeOutput([]byte("欢迎\r\n> ")); got != probeStrong {
+		t.Fatalf("utf8 prompt = %v, want strong", got)
+	}
+}
+
+type probeScriptPort struct {
+	*fakePort
+	onWrite func([]byte)
+}
+
+func (p *probeScriptPort) Write(data []byte) (int, error) {
+	n, err := p.fakePort.Write(data)
+	if p.onWrite != nil {
+		p.onWrite(data)
+	}
+	return n, err
+}
+
+func TestStartAutoProbesBaudAndReplaysPrompt(t *testing.T) {
+	var opened []int32
+	fastTimings := probeTimings{
+		passiveWait: 10 * time.Millisecond,
+		activeWait:  80 * time.Millisecond,
+		settleWait:  10 * time.Millisecond,
+	}
+	openPort := func(_ string, settings Settings) (io.ReadWriteCloser, error) {
+		opened = append(opened, settings.Baud)
+		fp := newFakePort()
+		sp := &probeScriptPort{fakePort: fp}
+		switch settings.Baud {
+		case 115200:
+			sp.onWrite = func([]byte) {
+				fp.toHost <- []byte{0xfe, 0x00, 0x80, 0xff}
+			}
+		case 9600:
+			sp.onWrite = func([]byte) {
+				fp.toHost <- []byte("\r\nSwitch>")
+			}
+		}
+		return sp, nil
+	}
+
+	var notified sync.WaitGroup
+	notified.Add(1)
+	var notifyOnce sync.Once
+	session, err := startAutoWith(context.Background(), Config{
+		Device:   "COM3",
+		Settings: Settings{Baud: AutoBaud, DataBits: 8, StopBits: 1, Flow: FlowHardware},
+		Notify:   func() { notifyOnce.Do(notified.Done) },
+	}, openPort, []int32{115200, 9600, 38400}, fastTimings)
+	if err != nil {
+		t.Fatalf("startAutoWith: %v", err)
+	}
+	defer session.Close()
+
+	if len(opened) != 2 || opened[0] != 115200 || opened[1] != 9600 {
+		t.Fatalf("probed order = %v, want [115200 9600]", opened)
+	}
+	if !session.AutoMatched() {
+		t.Fatal("AutoMatched = false, want true")
+	}
+	wantLine := Settings{Baud: 9600, DataBits: 8, StopBits: 1, Flow: FlowHardware}
+	if session.Line() != wantLine {
+		t.Fatalf("Line() = %+v, want %+v", session.Line(), wantLine)
+	}
+	got := session.Drain(nil)
+	if string(got) != "\r\nSwitch>" {
+		t.Fatalf("replayed output = %q, want %q", got, "\r\nSwitch>")
+	}
+}
+
+func TestStartAutoFallsBackWhenSilent(t *testing.T) {
+	var opened []int32
+	fastTimings := probeTimings{
+		passiveWait: 5 * time.Millisecond,
+		activeWait:  20 * time.Millisecond,
+		settleWait:  5 * time.Millisecond,
+	}
+	openPort := func(_ string, settings Settings) (io.ReadWriteCloser, error) {
+		opened = append(opened, settings.Baud)
+		return newFakePort(), nil
+	}
+
+	session, err := startAutoWith(context.Background(), Config{
+		Device:   "COM4",
+		Settings: Settings{Baud: AutoBaud, DataBits: 8, StopBits: 1},
+	}, openPort, []int32{115200, 9600}, fastTimings)
+	if err != nil {
+		t.Fatalf("startAutoWith: %v", err)
+	}
+	defer session.Close()
+
+	if session.AutoMatched() {
+		t.Fatal("AutoMatched = true for silent line, want false")
+	}
+	if session.Line().Baud != Default.Baud {
+		t.Fatalf("fallback baud = %d, want %d", session.Line().Baud, Default.Baud)
+	}
+	if len(opened) != 3 || opened[2] != Default.Baud {
+		t.Fatalf("opened = %v, want probes plus fallback %d", opened, Default.Baud)
+	}
+}
+
+func TestStartAutoHonorsCancellation(t *testing.T) {
+	ctx, cancel := context.WithCancel(context.Background())
+	cancel()
+	_, err := startAutoWith(ctx, Config{
+		Device:   "COM5",
+		Settings: Settings{Baud: AutoBaud, DataBits: 8, StopBits: 1},
+	}, func(string, Settings) (io.ReadWriteCloser, error) {
+		t.Fatal("openPort called after cancel")
+		return nil, nil
+	}, []int32{115200, 9600}, defaultProbeTimings)
+	if !errors.Is(err, context.Canceled) {
+		t.Fatalf("err = %v, want context.Canceled", err)
+	}
 }
