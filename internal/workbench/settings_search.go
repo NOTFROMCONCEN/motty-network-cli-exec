@@ -346,7 +346,12 @@ func (state *State) eachSettingsEntry(add func(settingsEntry)) {
 	group(settingsAssistant, ai.BehaviourTitle, ai.AutoRun, ai.AutoRunDesc)
 	group(settingsAssistant, ai.BehaviourTitle, ai.MaxSteps, ai.MaxStepsDesc)
 	group(settingsAssistant, ai.BehaviourTitle, ai.ContextLines, ai.ContextLinesDesc)
+<<<<<<< HEAD
 	group(settingsAssistant, ai.BehaviourTitle, ai.SendKey, "")
+	group(settingsAssistant, ai.BehaviourTitle, ai.CLITimeout, ai.CLITimeoutDesc)
+=======
+	group(settingsAssistant, ai.BehaviourTitle, ai.CLITimeout, ai.CLITimeoutDesc)
+>>>>>>> a6621e2b (feat(ai): add a Net CLI timeout setting to assistant behaviour)
 	group(settingsAssistant, ai.BehaviourTitle, ai.Redact, ai.RedactDesc)
 	group(settingsAssistant, ai.BehaviourTitle, ai.History, ai.HistoryDesc)
 	group(settingsAssistant, ai.BehaviourTitle, ai.ClearHistory, ai.ClearHistoryDesc)
