@@ -62,9 +62,9 @@ func TestStatusBarKeepsTheLowestStripAndTheEyeInIt(t *testing.T) {
 
 func TestStatusBarEyeTogglesHighlightingLikeTheToolbarDoes(t *testing.T) {
 	state, _ := statusBarState(t)
-	before := state.highlighting.on
+	before := state.highlighting.off
 	state.Click(hitStatusBarLogColor)
-	if state.highlighting.on == before {
+	if state.highlighting.off == before {
 		t.Fatalf("pressing the eye left highlighting at %v", before)
 	}
 	if !state.clickFork(hitStatusBarLogColor) {
