@@ -342,6 +342,27 @@ func TestSerialLineOffersCommonBaudRates(t *testing.T) {
 	if shown != "250000" {
 		t.Fatalf("the select shows %q for a rate that is no preset, want 250000", shown)
 	}
+
+	// Choosing auto-probe keeps the frame and validates/persists as auto.
+	state.editor.port = text.Editor{}
+	typeInto(state, hitDialogPort, "9600 7E2")
+	clickPageLabel(t, state, gfx.RoleCombobox, state.messages.Tools.FieldBaudRates)
+	clickPageLabel(t, state, gfx.RoleOption, state.messages.Tools.SerialBaudAuto)
+	if got := state.editor.value(fieldPort); got != "auto 7E2" {
+		t.Fatalf("choosing auto left line at %q, want auto 7E2", got)
+	}
+	state.editor.address = text.Editor{}
+	typeInto(state, hitDialogLabel, "Auto serial")
+	typeInto(state, hitDialogAddress, "/dev/ttyUSB9")
+	state.Click(hitDialogSubmit)
+	if state.modal == modalNewHost {
+		t.Fatalf("auto serial host refused: %q", state.dialogError)
+	}
+	added := state.hosts[len(state.hosts)-1]
+	want := serial.Settings{Baud: serial.AutoBaud, DataBits: 7, StopBits: 2, Parity: serial.ParityEven}
+	if added.Line != want || !added.Line.IsAutoBaud() {
+		t.Fatalf("saved auto serial line = %+v, want %+v", added.Line, want)
+	}
 }
 
 func TestSwitchingProtocolKeepsWhatTheUserTypedAndChangesWhatTheyDidNot(t *testing.T) {
@@ -579,5 +600,66 @@ func TestTypingATelnetOrSSHLinkConnectsToIt(t *testing.T) {
 	state.connectTyped()
 	if len(world.configs) != 1 || world.configs[0].Host != "new.example.com" || world.configs[0].Port != 2200 || world.configs[0].User != "ops" {
 		t.Fatalf("SSH configs = %+v", world.configs)
+	}
+}
+
+type fakeAutoSerialShell struct {
+	*fakeShell
+	line    serial.Settings
+	matched bool
+}
+
+func (s *fakeAutoSerialShell) Line() serial.Settings { return s.line }
+func (s *fakeAutoSerialShell) AutoMatched() bool     { return s.matched }
+
+func TestSerialAutoBaudPersistenceAndNotice(t *testing.T) {
+	for _, matched := range []bool{true, false} {
+		name := "matched"
+		if !matched {
+			name = "fallback"
+		}
+		t.Run(name, func(t *testing.T) {
+			_, options := newWorld(t)
+			state := newTestState(t, options)
+			autoHost := Host{
+				Label:    "Auto console",
+				Address:  "COM7",
+				Protocol: protocolSerial,
+				Line:     serial.Settings{Baud: serial.AutoBaud, DataBits: 8, StopBits: 1, Parity: serial.ParityNone, Flow: serial.FlowHardware},
+			}
+			autoHost = addStreamHost(state, autoHost)
+			state.save()
+
+			reloaded := newTestState(t, options)
+			gotHost := reloaded.hosts[len(reloaded.hosts)-1]
+			if gotHost.Label != "Auto console" || gotHost.Line != autoHost.Line {
+				t.Fatalf("reloaded serial host = %+v, want %+v", gotHost, autoHost.Line)
+			}
+
+			resolvedBaud := int32(9600)
+			if !matched {
+				resolvedBaud = serial.Default.Baud
+			}
+			reloaded.openStream = func(context.Context, streamRequest) (Shell, error) {
+				return &fakeAutoSerialShell{
+					fakeShell: &fakeShell{done: make(chan struct{})},
+					line:      serial.Settings{Baud: resolvedBaud, DataBits: 8, StopBits: 1, Parity: serial.ParityNone, Flow: serial.FlowHardware},
+					matched:   matched,
+				}, nil
+			}
+			reloaded.openHostSession(gotHost)
+			session, _ := reloaded.sessionByIDPointer(reloaded.activeSessionID)
+			waitUntil(t, reloaded, "the auto-baud serial connection", func() bool {
+				return session.term.shell != nil && session.phase == sshconn.PhaseConnected
+			})
+			screen := screenText(reloaded, 0)
+			want := "Auto-detected baud rate; opened COM7 at 9600 8N1 RTS/CTS."
+			if !matched {
+				want = "No readable response during baud probe; opened COM7 at 115200 8N1 RTS/CTS."
+			}
+			if !strings.Contains(screen, want) {
+				t.Fatalf("opened notice = %q, want substring %q", screen, want)
+			}
+		})
 	}
 }
