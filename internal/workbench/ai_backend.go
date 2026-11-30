@@ -124,7 +124,7 @@ func (b *aiBackend) Exec(ctx context.Context, args tools.TerminalExecArgs) (gate
 	if err != nil {
 		return gate.ExecResult{}, err
 	}
-	result, err := b.state.aiExecWait(exec, execTimeout(args.TimeoutSeconds), ctx.Done())
+	result, err := b.state.aiExecWait(exec, exec.effectiveWait(execTimeout(args.TimeoutSeconds)), ctx.Done())
 	if err != nil {
 		return gate.ExecResult{}, err
 	}
