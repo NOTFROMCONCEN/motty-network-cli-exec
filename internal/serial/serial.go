@@ -53,14 +53,40 @@ type Settings struct {
 // Default is the line most devices still start with.
 var Default = Settings{Baud: 115200, DataBits: 8, Parity: ParityNone, StopBits: 1}
 
+// AutoBaud tells StartAuto to probe common baud rates when opening the port.
+const AutoBaud int32 = 0
+
+// AutoBaudKeyword is the canonical token written in a serial line string when
+// baud rate probing is enabled (for example, "auto 8N1").
+const AutoBaudKeyword = "auto"
+
 // MaxBaud is the highest rate accepted; no common adapter goes beyond it.
 const MaxBaud = 4_000_000
 
-// Validate reports why the settings cannot be used, or nil.
+// IsAutoBaud reports whether the line asks to probe the baud rate on connect.
+func (settings Settings) IsAutoBaud() bool {
+	return settings.Baud == AutoBaud
+}
+
+// Validate reports why concrete port settings cannot be opened, or nil.
 func (settings Settings) Validate() error {
-	switch {
-	case settings.Baud < 50 || settings.Baud > MaxBaud:
+	if settings.Baud < 50 || settings.Baud > MaxBaud {
 		return fmt.Errorf("serial: baud rate %d is outside 50 to %d", settings.Baud, MaxBaud)
+	}
+	return settings.validateFrame()
+}
+
+// ValidateLine reports why configured line settings (concrete or auto-baud)
+// cannot be saved, or nil.
+func (settings Settings) ValidateLine() error {
+	if settings.Baud != AutoBaud && (settings.Baud < 50 || settings.Baud > MaxBaud) {
+		return fmt.Errorf("serial: baud rate %d is outside 50 to %d", settings.Baud, MaxBaud)
+	}
+	return settings.validateFrame()
+}
+
+func (settings Settings) validateFrame() error {
+	switch {
 	case settings.DataBits < 5 || settings.DataBits > 8:
 		return fmt.Errorf("serial: %d data bits is not 5 to 8", settings.DataBits)
 	case settings.StopBits != 1 && settings.StopBits != 2:
@@ -75,28 +101,35 @@ func (settings Settings) Validate() error {
 
 const parityLetters = "NOEMS"
 
-// String is the conventional short form: "115200 8N1".
+// String is the conventional short form: "115200 8N1", or "auto 8N1".
 func (settings Settings) String() string {
 	letter := byte('?')
 	if int(settings.Parity) < len(parityLetters) {
 		letter = parityLetters[settings.Parity]
 	}
+	if settings.IsAutoBaud() && settings.DataBits > 0 {
+		return fmt.Sprintf("%s %d%c%d", AutoBaudKeyword, settings.DataBits, letter, settings.StopBits)
+	}
 	return fmt.Sprintf("%d %d%c%d", settings.Baud, settings.DataBits, letter, settings.StopBits)
 }
 
-// ParseLine reads "115200", "9600 7E2" or "115200,8,n,1" into the line
-// parameters, keeping flow control as it was. A missing frame means 8N1.
+// ParseLine reads "115200", "9600 7E2", "115200,8,n,1" or "auto 8N1" into the
+// line parameters, keeping flow control as it was. A missing frame means 8N1.
 func ParseLine(text string, flow Flow) (Settings, error) {
 	fields := strings.FieldsFunc(text, func(r rune) bool { return r == ' ' || r == ',' || r == '\t' })
 	settings := Settings{DataBits: 8, StopBits: 1, Flow: flow}
 	if len(fields) == 0 {
 		return Settings{}, errors.New("serial: no baud rate")
 	}
-	baud, err := strconv.Atoi(fields[0])
-	if err != nil || baud < 0 || baud > MaxBaud {
-		return Settings{}, fmt.Errorf("serial: %q is not a baud rate", fields[0])
+	if strings.EqualFold(fields[0], AutoBaudKeyword) {
+		settings.Baud = AutoBaud
+	} else {
+		baud, err := strconv.Atoi(fields[0])
+		if err != nil || baud < 50 || baud > MaxBaud {
+			return Settings{}, fmt.Errorf("serial: %q is not a baud rate", fields[0])
+		}
+		settings.Baud = int32(baud)
 	}
-	settings.Baud = int32(baud)
 	frame := strings.ToUpper(strings.Join(fields[1:], ""))
 	if frame != "" {
 		if len(frame) != 3 {
@@ -110,7 +143,7 @@ func ParseLine(text string, flow Flow) (Settings, error) {
 		settings.Parity = Parity(index)
 		settings.StopBits = frame[2] - '0'
 	}
-	return settings, settings.Validate()
+	return settings, settings.ValidateLine()
 }
 
 // Port is one serial port a machine has.
@@ -154,12 +187,14 @@ type Session struct {
 	notify func()
 	done   chan struct{}
 
-	mu       sync.Mutex
-	space    *sync.Cond
-	data     []byte
-	finished bool
-	err      error
-	closed   bool
+	mu          sync.Mutex
+	space       *sync.Cond
+	data        []byte
+	finished    bool
+	err         error
+	closed      bool
+	line        Settings
+	autoMatched bool
 
 	input   chan []byte
 	pending int
@@ -193,7 +228,9 @@ func start(ctx context.Context, config Config, openPort func(string, Settings) (
 	if err != nil {
 		return nil, err
 	}
-	return newSession(port, config.Device, config.Notify), nil
+	session := newSession(port, config.Device, config.Notify)
+	session.setLine(config.Settings, false)
+	return session, nil
 }
 
 func newSession(port device, path string, notify func()) *Session {
