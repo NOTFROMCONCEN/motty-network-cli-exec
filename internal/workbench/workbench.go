@@ -2451,7 +2451,7 @@ func (state *State) click(id gfx.ID, feedback bool) {
 		}
 		state.save()
 	case id == hitLogColoring:
-		if state.setHighlighting(!state.highlighting.on) {
+		if state.setHighlighting(state.highlighting.off) {
 			state.save()
 		}
 	case id == hitCommandPalette:

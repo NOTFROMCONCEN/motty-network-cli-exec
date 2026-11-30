@@ -206,7 +206,6 @@ type savedState struct {
 	CommandSuggestOff    bool                `json:"command_suggest_off,omitempty"`
 	CommandAcceptHintOff bool                `json:"command_accept_hint_off,omitempty"`
 	HighlightEnabled     bool                `json:"highlight_enabled,omitempty"`
-	fork
 	// CommandCompletionMode is the completion mode as one value: "off", "list"
 	// (automatic) or "inline". It is absent in a file written before the modes
 	// were named; the two booleans are then read instead.
@@ -810,7 +809,6 @@ func (state *State) snapshot() savedState {
 		saved.HighlightBuiltin = "off"
 	}
 	saved.Highlights = state.savedHighlightRules()
-	fork
 	saved.Autofill = state.savedAutofillRules()
 	saved.Credentials = state.savedCredentials()
 	saved.ProxyProfiles = state.savedProxyProfiles()
@@ -1263,7 +1261,6 @@ func (state *State) restoreLocal(saved savedState) {
 	state.jumpMode = saved.JumpMode
 	state.jumpHost = saved.JumpHost
 	state.syncDefaultJump()
-	fork
 	state.setVerticalTabsAutoHide(saved.VerticalTabsAutoHide)
 	state.setVerticalTabsGrouping(saved.VerticalTabsGrouping)
 	state.setVerticalTabsWidth(saved.VerticalTabsWidth)

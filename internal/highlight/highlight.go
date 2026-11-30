@@ -430,5 +430,10 @@ func WordRule(color Color, words ...string) Rule {
 // IPv4Rule is the address rule: it colors dotted-quad IPv4 addresses, which is
 // what an operator scanning a log copies or looks up.
 func IPv4Rule() Rule {
-	return Rule{Color: Cyan, Regex: true, Pattern: `\b\d{1,3}(\.\d{1,3}){3}\b`, fast: &fastMatcher{quad: true}}
+	return Rule{Color: Cyan, Regex: true, Pattern: quadPattern, fast: &fastMatcher{shape: shapeQuad}}
+}
+
+// wordRule is the preset tables' name for the exported whole-word builder.
+func wordRule(color Color, words ...string) Rule {
+	return WordRule(color, words...)
 }

@@ -45,6 +45,49 @@ type highlightRule struct {
 	Preset string
 }
 
+// sameMatch reports whether two rules find the same text the same way: a
+// second such rule of the user's would never color anything, and the saved
+// file names a rule of the user's by exactly these.
+func (rule highlightRule) sameMatch(other highlightRule) bool {
+	return rule.Pattern == other.Pattern && rule.Regex == other.Regex && rule.CaseSensitive == other.CaseSensitive
+}
+
+// presetHighlightRule is a preset as it ships.
+func presetHighlightRule(preset highlight.Preset) highlightRule {
+	return highlightRule{
+		Pattern: preset.Rule.Pattern, Regex: preset.Rule.Regex, CaseSensitive: preset.Rule.CaseSensitive,
+		Color: preset.Rule.Color, Preset: preset.ID,
+	}
+}
+
+// defaultHighlightRules are the presets in their shipped order: the list of a
+// computer where nothing was changed.
+func defaultHighlightRules() []highlightRule {
+	presets := highlight.Presets()
+	rules := make([]highlightRule, len(presets))
+	for index, preset := range presets {
+		rules[index] = presetHighlightRule(preset)
+	}
+	return rules
+}
+
+// patternEdited reports whether a preset's pattern is no longer the shipped one.
+// An unedited preset is compiled from the package's own rule, which carries the
+// matcher that avoids regular expressions.
+func (rule highlightRule) patternEdited(preset highlight.Preset) bool {
+	return !rule.sameMatch(presetHighlightRule(preset))
+}
+
+// compiled is the rule the highlight package runs for this one.
+func (rule highlightRule) compiled() highlight.Rule {
+	if preset, ok := highlight.PresetByID(rule.Preset); ok && !rule.patternEdited(preset) {
+		shipped := preset.Rule
+		shipped.Color = rule.Color
+		return shipped
+	}
+	return highlight.Rule{Pattern: rule.Pattern, Regex: rule.Regex, CaseSensitive: rule.CaseSensitive, Color: rule.Color}
+}
+
 // maxCustomHighlightRules leaves room for the shipped presets and the logcolor
 // library under the package's own limit. New rules and imports stop here.
 var maxCustomHighlightRules = highlight.MaxRules - len(highlight.Presets()) - logcolor.RuleCount

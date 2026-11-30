@@ -535,7 +535,6 @@ func (state *State) paintSecuritySettings(page *settingsPage) {
 		page.group("", func() {
 			page.toggleRow(m.SettingsIntranetMode, m.SettingsIntranetModeDescription, state.intranetMode, hitSettingsIntranetMode)
 		})
-		state.paintCredentialSettings(page)
 		state.paintSessionLogSettingsGroup(page)
 		vaultFile := state.secrets.vault
 		if vaultFile == nil {

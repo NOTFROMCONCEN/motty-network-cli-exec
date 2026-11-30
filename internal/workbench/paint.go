@@ -2768,9 +2768,13 @@ const (
 	// hostCheckLead is the air left of a host row's checkbox; the select-all box
 	// over the list starts at the same distance so the two line up.
 	hostCheckLead = 10
+)
 
-	hostHeaderRowHeight = 28
-	hostHeaderRowGap    = 12
+// fork: variables so the interface-density choice (density.go) can tighten the
+// hosts header; the values are upstream's own.
+var (
+	hostHeaderRowHeight = float32(28)
+	hostHeaderRowGap    = float32(12)
 )
 
 // hostListHeight is the height of every row of the hosts list.
