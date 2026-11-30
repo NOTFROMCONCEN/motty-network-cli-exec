@@ -598,6 +598,13 @@ func openStream(ctx context.Context, request streamRequest) (Shell, error) {
 		}
 		return session, nil
 	case protocolSerial:
+		if host.Line.IsAutoBaud() {
+			session, err := serial.StartAuto(ctx, serial.Config{Device: host.Address, Settings: host.Line, Notify: request.Notify})
+			if err != nil {
+				return nil, err
+			}
+			return session, nil
+		}
 		session, err := serial.Start(serial.Config{Device: host.Address, Settings: host.Line, Notify: request.Notify})
 		if err != nil {
 			return nil, err
@@ -620,9 +627,12 @@ type streamConn struct {
 	notify func()
 	cancel context.CancelFunc
 
-	mu     sync.Mutex
-	status sshconn.Status
-	shell  Shell
+	mu            sync.Mutex
+	status        sshconn.Status
+	shell         Shell
+	serialLine    serial.Settings
+	serialMatched bool
+	hasSerialLine bool
 }
 
 // newStreamConn starts dialing host and returns at once.
@@ -659,6 +669,11 @@ func (conn *streamConn) run(ctx context.Context, open func(context.Context, stre
 		conn.status.Err = err
 	default:
 		conn.shell = shell
+		if reporter, ok := shell.(serialLineReporter); ok {
+			conn.serialLine = reporter.Line()
+			conn.serialMatched = reporter.AutoMatched()
+			conn.hasSerialLine = true
+		}
 		conn.status.Version++
 		conn.status.Phase = sshconn.PhaseConnected
 		conn.status.Method = conn.method
@@ -944,6 +959,17 @@ func (state *State) endpointShared(host Host, except ...uint32) bool {
 	return false
 }
 
+type serialLineReporter interface {
+	Line() serial.Settings
+	AutoMatched() bool
+}
+
+func (conn *streamConn) resolvedSerialLine() (serial.Settings, bool, bool) {
+	conn.mu.Lock()
+	defer conn.mu.Unlock()
+	return conn.serialLine, conn.serialMatched, conn.hasSerialLine
+}
+
 // sayStreamOpened writes the one line a Telnet or serial tab starts with: that
 // Telnet is not encrypted, or which port was opened at what line.
 func (state *State) sayStreamOpened(session *Session) {
@@ -960,6 +986,18 @@ func (state *State) sayStreamOpened(session *Session) {
 			session.term.say(sgrWarn, state.messages.Desktop.VNCPlaintext)
 		}
 	case protocolSerial:
+		if session.host.Line.IsAutoBaud() {
+			if sc, ok := session.conn.(*streamConn); ok {
+				if resolved, matched, has := sc.resolvedSerialLine(); has {
+					if matched {
+						session.term.say(sgrMuted, fmt.Sprintf(m.SerialAutoOpenedFmt, session.host.Address, lineText(resolved)))
+						return
+					}
+					session.term.say(sgrWarn, fmt.Sprintf(m.SerialAutoFallbackFmt, session.host.Address, lineText(resolved)))
+					return
+				}
+			}
+		}
 		session.term.say(sgrMuted, fmt.Sprintf(m.SerialOpenedFmt, session.host.Address, lineText(session.host.Line)))
 	}
 }
