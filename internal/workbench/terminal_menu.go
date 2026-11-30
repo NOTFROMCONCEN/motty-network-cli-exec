@@ -181,6 +181,14 @@ func (state *State) actionLabel(item detected) string {
 		format = m.ActionDownloadFmt
 	case actionExtract:
 		format = m.ActionExtractFmt
+	case actionSubnet:
+		format = state.messages.Fork.NetToolsMenuSubnet
+	case actionMAC:
+		vendor := item.detail
+		if vendor == "" {
+			vendor = "?"
+		}
+		return fmt.Sprintf(state.messages.Fork.NetToolsMenuMACFmt, elideMiddleRunes(item.label, 18), vendor)
 	}
 	label := []rune(item.label)
 	if over := len([]rune(fmt.Sprintf(format, item.label))) - maxActionLabel; over > 0 && len(label) > over+1 {
@@ -217,6 +225,8 @@ func (state *State) runAction(session *Session, item detected) {
 	case actionExtract:
 		// Typed, not run: the user reads the line and presses Enter.
 		state.typed(session, []byte(item.target))
+	case actionSubnet, actionMAC:
+		state.openNetToolsDialog(item.target)
 	}
 }
 
@@ -407,6 +417,10 @@ func actionIcon(kind actionKind) uint8 {
 		return iconDownload
 	case actionExtract:
 		return iconArchive
+	case actionSubnet:
+		return iconGlobe
+	case actionMAC:
+		return iconInfo
 	}
 	return iconCopy
 }
@@ -524,12 +538,5 @@ func (state *State) pasteSelectionIntoTerminal(session *Session) {
 	if value == "" {
 		return
 	}
-	state.cancelPasteQueue(session.term)
-	if state.reviewTerminalPaste(session, value) {
-		return
-	}
-	if state.guardTerminalText(session, app.TextEvent{Kind: app.TextPaste, Text: value}) {
-		return
-	}
-	state.typed(session, encodeTerminalPaste(value, session.term))
+	state.sendTerminalPaste(session, value)
 }
