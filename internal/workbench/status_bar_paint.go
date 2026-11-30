@@ -66,7 +66,7 @@ func (state *State) paintStatusBar(canvas *gfx.Canvas, size gfx.Size) {
 	// The eye is the toolbar's log-coloring toggle by another door: on shows the
 	// open eye in the accent, off the closed one in muted, the hint the toolbar's.
 	icon, iconColor := iconEye, pal.accent
-	if !state.highlighting.on {
+	if state.highlighting.off {
 		icon, iconColor = iconEyeOff, pal.muted
 	}
 	canvas.DrawIcon(lucideIcons[icon], eyeRect.Inset(gfx.All(2)), iconColor)

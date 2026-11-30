@@ -576,10 +576,6 @@ func (state *State) clickTerminalTools(id gfx.ID) bool {
 		if state.setHighlighting(state.highlighting.off) {
 			state.save()
 		}
-	case id == hitSettingsHighlightMaster:
-		if state.setHighlighting(!state.highlighting.on) {
-			state.save()
-		}
 	case id == hitSettingsCursorToggle:
 		state.terminalCursorSteady = !state.terminalCursorSteady
 		state.save()
