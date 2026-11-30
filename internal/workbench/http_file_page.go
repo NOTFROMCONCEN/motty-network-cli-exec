@@ -32,6 +32,7 @@ var (
 func (state *State) httpFileEntered() {
 	state.httpFile.fieldsSynced = false
 	state.httpFile.notice, state.httpFile.noticeBad = "", false
+	state.tftpFileEntered()
 }
 
 // httpFileSyncFields fills the two editors from the stored choices once per
@@ -76,10 +77,18 @@ func (state *State) declareHTTPServerWorkspace(c ui.C) {
 
 	body := ui.Column(c).Fill().PadSides(14, 20, 0, 20)
 	body.Clip().Children(func() {
+		state.declareFileServerProtocolTabs(c)
+		if state.fileServerModeTFTP {
+			state.declareTFTPServerBody(c)
+			return
+		}
 		state.declareHTTPFileHeader(c, m, running)
 		state.declareHTTPFileStatus(c, m, pal, snapshot, running)
 		state.declareHTTPFileSettings(c, m, pal, running)
 	})
+	if state.fileServerModeTFTP {
+		return
+	}
 	// The counters move while the listener is up; one frame a second keeps
 	// them honest without a timer of the page's own.
 	if running {
@@ -267,6 +276,9 @@ func (state *State) clickHTTPServer(id gfx.ID) bool {
 	if state.activeSection != sectionHTTPFile || state.modal != modalNone {
 		return false
 	}
+	if state.clickTFTPServer(id) {
+		return true
+	}
 	switch id {
 	case hitHTTPFileStart:
 		state.startHTTPServer()
@@ -288,7 +300,10 @@ func (state *State) clickHTTPServer(id gfx.ID) bool {
 // application: Enter in the port field starts the server, the way the header's
 // button does.
 func (state *State) httpFileKey(event gfx.KeyEvent) (gfx.EventResult, bool) {
-	if state.activeSection != sectionHTTPFile || state.modal != modalNone || event.Release || event.Repeat {
+	if result, handled := state.tftpFileKey(event); handled {
+		return result, true
+	}
+	if state.activeSection != sectionHTTPFile || state.fileServerModeTFTP || state.modal != modalNone || event.Release || event.Repeat {
 		return gfx.EventResult{}, false
 	}
 	if event.Key != gfx.KeyEnter {

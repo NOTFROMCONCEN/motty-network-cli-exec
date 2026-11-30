@@ -812,6 +812,8 @@ const (
 	modalAppLock
 	modalRecordingPlayback
 	modalCopyCredentialConfirm
+	modalCutoverGuard
+	modalNetTools
 )
 
 // tone colors a session's headline.
@@ -1549,7 +1551,7 @@ func (state *State) closeDisconnectedShell(session *Session) {
 	terminal.ended = true
 	terminal.pasteQueue = terminalPasteQueue{}
 	terminal.preedit = app.TextState{}
-	if state.modal == modalPasteReview && state.modalSession == session.ID {
+	if (state.modal == modalPasteReview || state.modal == modalCutoverGuard) && state.modalSession == session.ID {
 		state.closeModal()
 	}
 }
@@ -1889,6 +1891,12 @@ func (state *State) closeModal() {
 	}
 	if state.modal == modalPasteReview {
 		state.pasteReview = pasteReviewUI{}
+	}
+	if state.modal == modalCutoverGuard {
+		state.cutoverGuard = cutoverGuardUI{}
+	}
+	if state.modal == modalNetTools {
+		state.netTools = netToolsUI{}
 	}
 	if state.modal == modalAgentHosts {
 		state.ai.cfg.agentHostsView = agentHostsViewUI{}
