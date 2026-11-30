@@ -76,6 +76,7 @@ type ExecResult struct {
 	ExitCode   int
 	Truncated  bool
 	TimedOut   bool
+	Done       bool // the completion marker arrived: the command is over on the device
 	Retained   string
 	RetainLost bool
 	// SessionEnded means the terminal's shell went away before the command
