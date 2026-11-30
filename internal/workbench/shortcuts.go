@@ -1199,7 +1199,7 @@ func (state *State) pasteIntoTerminal(session *Session) {
 	}
 	value, err := state.options.ClipboardText()
 	if err == nil && value != "" {
-		state.pasteTerminalText(session, value)
+		state.sendTerminalPaste(session, value)
 		return
 	}
 	// A clipboard with a picture and no words is not an empty one on a server that
@@ -1224,17 +1224,10 @@ func (state *State) pasteIntoTerminal(session *Session) {
 // bracketed-paste path as clipboard text. PRIMARY has no image or empty-paste
 // fallback: an empty or unavailable selection is simply not pasted.
 func (state *State) pasteTerminalText(session *Session, value string) {
-	if value == "" || session.term == nil || session.term.shell == nil || state.modal != modalNone {
+	if value == "" {
 		return
 	}
-	state.cancelPasteQueue(session.term)
-	if state.reviewTerminalPaste(session, value) {
-		return
-	}
-	if state.guardTerminalText(session, app.TextEvent{Kind: app.TextPaste, Text: value}) {
-		return
-	}
-	state.typed(session, encodeTerminalPaste(value, session.term))
+	state.sendTerminalPaste(session, value)
 }
 
 // clipboardHoldsImage reports whether the system clipboard has a picture, for a

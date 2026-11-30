@@ -64,6 +64,7 @@ func (state *State) typed(session *Session, input []byte) bool {
 	if len(input) > 0 && !userInterrupts(input) {
 		state.completionFlushPendingCycle(session)
 	}
+	noteTypedLine(session.term, input, false)
 	accepted := session.term.send(input)
 	if accepted && state.broadcasting(session.ID) {
 		state.broadcastInput(session.ID, input, input, true, false)
@@ -88,6 +89,8 @@ func (state *State) typedWin32Key(session *Session, input, logical []byte, typin
 	}
 	if typing && len(logical) > 0 && !userInterrupts(logical) {
 		state.completionFlushPendingCycle(session)
+	if typing {
+		noteTypedLine(session.term, logical, false)
 	}
 	unknown := typing && len(logical) == 0
 	accepted := session.term.sendLogicalInput(input, logical, true, typing, unknown)
