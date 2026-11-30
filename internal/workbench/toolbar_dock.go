@@ -258,7 +258,7 @@ func (state *State) windowDockTool(spec toolbarSpec) barTool {
 	case hitLogColoring:
 		// The eye tells whether the words are colored; the hint names the
 		// state a press leads to.
-		if state.highlighting.on {
+		if !state.highlighting.off {
 			tool.style = iconButtonActive
 		} else {
 			tool.icon = iconEyeOff
