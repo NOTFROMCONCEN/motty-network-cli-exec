@@ -1011,14 +1011,7 @@ func (state *State) pasteIntoTerminal(session *Session) {
 	}
 	value, err := state.options.ClipboardText()
 	if err == nil && value != "" {
-		state.cancelPasteQueue(session.term)
-		if state.reviewTerminalPaste(session, value) {
-			return
-		}
-		if state.guardTerminalText(session, app.TextEvent{Kind: app.TextPaste, Text: value}) {
-			return
-		}
-		state.typed(session, encodeTerminalPaste(value, session.term))
+		state.sendTerminalPaste(session, value)
 		return
 	}
 	// A clipboard with a picture and no words is not an empty one on a server that

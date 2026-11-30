@@ -128,6 +128,9 @@ func (state *State) applyLinkChange() {
 	if server := state.httpFileServer(); server != nil && server.Running() {
 		go server.RefreshAddresses()
 	}
+	if server := state.tftpFileServer(); server != nil && server.Running() {
+		go server.RefreshAddresses()
+	}
 	for index := range state.sessions {
 		state.verifyLink(&state.sessions[index])
 	}

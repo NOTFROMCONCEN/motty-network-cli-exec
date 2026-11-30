@@ -175,6 +175,10 @@ func truncatePastePreview(value string, maxBytes, maxLines int) string {
 func (state *State) declarePasteReviewDialog(c ui.C) {
 	review := &state.pasteReview
 	m := state.messages.PasteReview
+	var flagged []string
+	if !state.cutoverGuardOff {
+		flagged = assessManualDanger(state.pasteReviewSession(), state.pasteReviewText(), state.broadcastOn())
+	}
 	lines, chars := state.pasteReviewSummary()
 	summary := fmt.Sprintf(m.SummaryFmt, lines, chars)
 	viewport := dialogViewport(c)
@@ -186,12 +190,16 @@ func (state *State) declarePasteReviewDialog(c ui.C) {
 		noteLines := max(1, wrappedLines(c.Canvas(), fmt.Sprintf(m.TooLargeFmt, lines), metrics.FontSizeS, width-48))
 		bodyHeight += float32(noteLines)*16 + 6
 	}
+	if len(flagged) > 0 {
+		bodyHeight += 28
+	}
 	height := dialogContentHeight(c.Canvas(), *c.Theme(), viewport, width, summary, bodyHeight)
 	// Enter confirms a dialog: focus starts on the default action, not in the
 	// preview, where Enter would insert a line break. A click or Tab reaches the
-	// editable preview. A read-only preview of a huge paste starts on Cancel.
+	// editable preview. A read-only preview of a huge paste, or one carrying a
+	// high-risk command, starts on Cancel.
 	initial := hitPasteReviewWhole
-	if review.readOnly {
+	if review.readOnly || len(flagged) > 0 {
 		initial = hitPasteReviewCancel
 	}
 	dialog := ui.Dialog(c, ui.DialogSpec{
@@ -201,6 +209,11 @@ func (state *State) declarePasteReviewDialog(c ui.C) {
 	dialog.Body(func() {
 		column := ui.Column(c).Fill().Gap(6)
 		column.Children(func() {
+			if len(flagged) > 0 {
+				ui.Row(c).Height(22).PadSides(0, 8, 0, 8).Radius(radius.control).Background(withAlpha(state.pal.danger, 0.12)).Items(ui.Center).Children(func() {
+					ui.Text(c, state.messages.Fork.CutoverGuardTitle+" · "+flagged[0]).FontSize(metrics.FontSizeS).Color(state.pal.danger).Ellipsis()
+				})
+			}
 			if review.readOnly {
 				ui.Paragraph(c, fmt.Sprintf(m.TooLargeFmt, lines), 0).FontSize(metrics.FontSizeS).Color(state.pal.muted).LineHeight(16)
 			}

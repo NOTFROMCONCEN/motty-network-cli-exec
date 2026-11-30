@@ -50,6 +50,7 @@ const broadcastPaneLimit = 16
 // typed sends what the user typed to a session's shell and, when its tab is
 // broadcasting, to the shells of the other panes of the tab.
 func (state *State) typed(session *Session, input []byte) bool {
+	noteTypedLine(session.term, input, false)
 	accepted := session.term.send(input)
 	if accepted && state.broadcastOn() {
 		state.broadcastInput(session.ID, input, input, true, false)
@@ -71,6 +72,9 @@ func (state *State) typedKeyState(session *Session, input []byte) bool {
 func (state *State) typedWin32Key(session *Session, input, logical []byte, typing bool) bool {
 	if session.term.transferHoldsInput {
 		return false
+	}
+	if typing {
+		noteTypedLine(session.term, logical, false)
 	}
 	unknown := typing && len(logical) == 0
 	accepted := session.term.sendLogicalInput(input, logical, true, typing, unknown)

@@ -579,9 +579,9 @@ type State struct {
 	terminalOnly bool
 	// elevated is set for the window of an elevated copy of the program, and
 	// elevatedShell is the shell its first terminal still has to start (elevated.go).
-	elevated           bool
-	elevatedShell      string
-	sidebarEditor      sidebarSettingsUI
+	elevated      bool
+	elevatedShell string
+	sidebarEditor sidebarSettingsUI
 	// intranetMode keeps this machine off the internet's back: the features
 	// that call out on their own — update checks, cloud sync, the assistant —
 	// reach only local and private hosts, and the logo stays hidden. It is

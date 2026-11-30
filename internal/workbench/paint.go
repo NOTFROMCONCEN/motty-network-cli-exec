@@ -2772,7 +2772,6 @@ const (
 	hostHeaderRowHeight = 28
 	hostHeaderRowGap    = 12
 )
-)
 
 // hostListHeight is the height of every row of the hosts list.
 func (state *State) hostListHeight(width float32) float32 {
