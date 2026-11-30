@@ -198,6 +198,7 @@ type terminal struct {
 	// preedit is the input-method composition, shown at the cursor.
 	preedit      app.TextState
 	inputGuard   terminalInputGuard
+	typedLine    string
 	input        app.TextInput // reused, so resolving the text input allocates nothing
 	cache        rowCache
 	logicalRows  []term.Row
@@ -1590,7 +1591,7 @@ func (state *State) shellEnded(session *Session) {
 	t.pasteQueue = terminalPasteQueue{}
 	t.prediction.reset()
 	t.preedit = app.TextState{}
-	if state.modal == modalPasteReview && state.modalSession == session.ID {
+	if (state.modal == modalPasteReview || state.modal == modalCutoverGuard) && state.modalSession == session.ID {
 		state.closeModal()
 	}
 	if t.told < toldEnded {
@@ -2156,10 +2157,14 @@ func (state *State) terminalText(sessionID uint32, event app.TextEvent) app.Text
 		if state.reviewTerminalPaste(session, event.Text) {
 			return app.TextState{Redraw: true}
 		}
+		if state.reviewDangerousPaste(session, event.Text) {
+			return app.TextState{Redraw: true}
+		}
 		if state.guardTerminalText(session, event) {
 			return app.TextState{Redraw: true}
 		}
 		redraw = t.prediction.reset()
+		noteTypedLine(t, nil, true)
 		state.typed(session, term.EncodePaste(event.Text, t.screen.Modes().BracketedPaste))
 	case app.TextPasteNoText:
 		if state.modal != modalTerminalInput && state.pasteClipboardImage(session) {
@@ -2355,6 +2360,9 @@ func (state *State) terminalKey(session *Session, event gfx.KeyEvent) gfx.EventR
 			predictionChanged = t.prediction.seal()
 		} else {
 			predictionChanged = t.prediction.reset()
+		}
+		if state.interceptBroadcastEnter(session, bytes, logical, win32Key) {
+			return gfx.EventResult{Handled: true, Repaint: true}
 		}
 		if win32Key {
 			state.typedWin32Key(session, bytes, logical, true)

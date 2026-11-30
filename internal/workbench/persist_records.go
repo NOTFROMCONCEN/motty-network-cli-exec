@@ -304,14 +304,21 @@ var syncedSettings = map[string]bool{
 // stateVersionFields are written back as this build's own on every load.
 var stateVersionFields = map[string]bool{"version": true, "host_catalog_version": true, "shortcut_version": true}
 
+// windowFrameFields are the saved fields that keep the main window's size,
+// position and maximized state on this computer. They live in this device's
+// document rather than in a window's session record, so quitting without
+// keeping windows drops the open tabs without resetting the window size.
+var windowFrameFields = map[string]bool{
+	"window_x": true, "window_y": true, "window_width": true, "window_height": true, "window_maximized": true,
+}
+
 // windowStateFields are the saved fields one window owns: the tabs it has open,
-// the deck they fill, the workspace it is in, and where it sits on screen. They
-// live in that window's own local value rather than in this device's document,
-// so two windows of one process never write each other's tabs.
+// the deck they fill, and the workspace it is in. They live in that window's own
+// local value rather than in this device's document, so two windows of one
+// process never write each other's tabs.
 var windowStateFields = map[string]bool{
 	"sessions": true, "active_session": true, "deck": true, "note_sidebars": true,
 	"workspace": true, "workspace_layouts": true,
-	"window_x": true, "window_y": true, "window_width": true, "window_height": true, "window_maximized": true,
 }
 
 // windowKey names the local value holding one window's own state. A development
@@ -462,6 +469,10 @@ type configBase struct {
 	// one document), which keeps its tabs in the device document as before.
 	windowName string
 	window     []byte
+	// preserveWindowFrame keeps any windowFrameFields already in base.local
+	// when this window does not remember its own placement (for example, a
+	// secondary window), so full saves never erase the main window's frame.
+	preserveWindowFrame bool
 	// stored says the last write put something in the store: records that
 	// changed, or this device's own values, which the store counts separately.
 	// False says the save found the store already holding what this window has,
@@ -625,6 +636,20 @@ func splitState(saved savedState, base *configBase, defaults configDefaults) (en
 		}
 		if len(linked) > 0 {
 			own[linkedLocalKey(entity.kind)], _ = json.Marshal(linked)
+		}
+	}
+	if base.preserveWindowFrame {
+		for name := range windowFrameFields {
+			delete(own, name)
+		}
+		if len(base.local) > 0 {
+			if existing, decodeErr := decodeLocalState(base.local); decodeErr == nil {
+				for name := range windowFrameFields {
+					if value, ok := existing[name]; ok {
+						own[name] = value
+					}
+				}
+			}
 		}
 	}
 	local, err = json.Marshal(own)
@@ -839,6 +864,18 @@ func applyWindowState(saved savedState, window []byte, id int) savedState {
 			delete(fields, name)
 		}
 	}
+	// Earlier builds kept the first window's placement inside window-1 instead
+	// of the device document. Read it as a migration source so upgrading does
+	// not reset the window size on the first launch.
+	if id == 1 && hasAnyField(held, windowFrameFields) {
+		for name := range windowFrameFields {
+			if value, ok := held[name]; ok {
+				fields[name] = value
+			} else {
+				delete(fields, name)
+			}
+		}
+	}
 	whole, err = json.Marshal(fields)
 	if err != nil {
 		return saved
@@ -848,6 +885,15 @@ func applyWindowState(saved savedState, window []byte, id int) savedState {
 		return saved
 	}
 	return merged
+}
+
+func hasAnyField(fields map[string]json.RawMessage, names map[string]bool) bool {
+	for name := range names {
+		if _, ok := fields[name]; ok {
+			return true
+		}
+	}
+	return false
 }
 
 // diff is what a save must write: the records that are new or changed since the

@@ -3081,6 +3081,10 @@ func (state *State) declareDialogs(c ui.C) {
 		state.declareTerminalInputConfirm(c)
 	case modalPasteReview:
 		state.declarePasteReviewDialog(c)
+	case modalCutoverGuard:
+		state.declareCutoverGuardDialog(c)
+	case modalNetTools:
+		state.declareNetToolsDialog(c)
 	case modalRemoteClipboard:
 		state.declareRemoteClipboardDialog(c)
 	case modalFileTransfer:

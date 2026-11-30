@@ -21,6 +21,7 @@ import (
 	"motty/internal/monitoring"
 	"motty/internal/sshbrowser"
 	"motty/internal/sshconn"
+	"motty/internal/tftpfile"
 	layoutcore "motty/internal/workspace"
 )
 
@@ -71,6 +72,9 @@ type savedState struct {
 	HTTPFileUpload             bool                    `json:"http_file_upload,omitempty"`
 	HTTPFileDelete             bool                    `json:"http_file_delete,omitempty"`
 	HTTPFileListingOff         bool                    `json:"http_file_listing_off,omitempty"`
+	TFTPFileRoot               string                  `json:"tftp_root,omitempty"`
+	TFTPFilePort               int                     `json:"tftp_port,omitempty"`
+	TFTPFileUpload             bool                    `json:"tftp_upload,omitempty"`
 	SSHAgent                   string                  `json:"ssh_agent,omitempty"`
 	SSHAgentPath               string                  `json:"ssh_agent_path,omitempty"`
 	TerminalFontSize           int                     `json:"terminal_font_size,omitempty"`
@@ -290,6 +294,7 @@ type savedState struct {
 	// aligns are left alone. The status bar is opt-in: a fresh state hides it,
 	// so the window reads as upstream's until the user asks for the bar.
 	StatusBarOn     bool `json:"status_bar_on,omitempty"`
+	CutoverGuardOff bool `json:"cutover_guard_off,omitempty"`
 	CompactDensity  bool `json:"compact_density,omitempty"`
 	ToolbarRailFold bool `json:"toolbar_rail_folded,omitempty"`
 }
@@ -664,6 +669,7 @@ func (state *State) snapshot() savedState {
 		TerminalLinkPlainClick:     state.terminalLinkPlainClick,
 		// fork: the fork-only surfaces' state.
 		StatusBarOn:                !state.statusBarHidden,
+		CutoverGuardOff:            state.cutoverGuardOff,
 		CompactDensity:             compactDensity,
 		ToolbarRailFold:            state.toolbarRailFolded,
 		AIPanelWidth:               state.ai.panelWidth,
@@ -753,13 +759,24 @@ func (state *State) snapshot() savedState {
 	if !state.httpFile.allowListing {
 		saved.HTTPFileListingOff = true
 	}
-	if frame, ok := state.savedWindowFrame(); ok {
-		saved.WindowX = int(math.Round(float64(frame.X)))
-		saved.WindowY = int(math.Round(float64(frame.Y)))
-		saved.WindowWidth = int(math.Round(float64(frame.Width)))
-		saved.WindowHeight = int(math.Round(float64(frame.Height)))
+	if state.tftpFile.root != defaultHTTPFileRoot() || state.tftpFile.root == "" {
+		saved.TFTPFileRoot = state.tftpFile.root
 	}
-	saved.WindowMaximized = state.savedWindowMaximized()
+	if state.tftpFile.port != tftpfile.DefaultPort {
+		saved.TFTPFilePort = int(state.tftpFile.port)
+	}
+	if state.tftpFile.allowUpload {
+		saved.TFTPFileUpload = true
+	}
+	if state.winChrome.remember {
+		if frame, ok := state.savedWindowFrame(); ok {
+			saved.WindowX = int(math.Round(float64(frame.X)))
+			saved.WindowY = int(math.Round(float64(frame.Y)))
+			saved.WindowWidth = int(math.Round(float64(frame.Width)))
+			saved.WindowHeight = int(math.Round(float64(frame.Height)))
+		}
+		saved.WindowMaximized = state.savedWindowMaximized()
+	}
 	saved.HighlightEnabled = state.highlighting.on
 	if state.highlighting.builtinOff {
 		saved.HighlightBuiltin = "off"
@@ -1179,6 +1196,7 @@ func (state *State) reloadSettings() error {
 	// What this window has open is its own: reading the settings back must not
 	// lose the record its next save patches.
 	base.windowName, base.window = state.configBase.windowName, state.configBase.window
+	base.preserveWindowFrame = state.configBase.preserveWindowFrame
 	if saved.AIProviders == nil && state.recordedProviders(kindAIProvider) > 0 {
 		saved.AIProviders = &[]savedAIProvider{} // all it had recorded are gone
 	}
@@ -1249,6 +1267,16 @@ func (state *State) restoreLocal(saved savedState) {
 	state.httpFile.allowDelete = saved.HTTPFileDelete
 	state.httpFile.allowListing = !saved.HTTPFileListingOff
 	state.httpFile.fieldsSynced = false
+	state.tftpFile.root = defaultHTTPFileRoot()
+	state.tftpFile.port = tftpfile.DefaultPort
+	if saved.TFTPFileRoot != "" {
+		state.tftpFile.root = saved.TFTPFileRoot
+	}
+	if saved.TFTPFilePort >= 1 && saved.TFTPFilePort <= 65535 {
+		state.tftpFile.port = uint16(saved.TFTPFilePort)
+	}
+	state.tftpFile.allowUpload = saved.TFTPFileUpload
+	state.tftpFile.fieldsSynced = false
 	// The saved editor is read as it is: a value this build does not know stays
 	// unknown rather than becoming another editor.
 	state.defaultEditor = ExternalEditor(strings.TrimSpace(saved.DefaultEditor))
@@ -1310,7 +1338,7 @@ func (state *State) restoreLocal(saved savedState) {
 	state.hostPrivacy.maskName = !saved.HostPrivacyShowName
 	state.hostPrivacy.maskAddress = !saved.HostPrivacyShowAddress
 	state.hostPrivacy.maskUser = !saved.HostPrivacyShowUser
-	if !state.profileDeferred {
+	if !state.profileDeferred && state.starting && state.winChrome.remember {
 		state.restoreWindowPlacement(saved)
 	}
 }
@@ -1394,6 +1422,7 @@ func (state *State) restoreShared(saved savedState) {
 	state.terminalLinkPlainClick = saved.TerminalLinkPlainClick
 	// fork: the status bar is opt-in — it shows once the user asks for it.
 	state.statusBarHidden = !saved.StatusBarOn
+	state.cutoverGuardOff = saved.CutoverGuardOff
 	// fork: the folded tool rail is this computer's own layout choice.
 	state.toolbarRailFolded = saved.ToolbarRailFold
 	if saved.TerminalSchemeDark == "" && saved.TerminalSchemeLight == "" && saved.TerminalScheme != "" {

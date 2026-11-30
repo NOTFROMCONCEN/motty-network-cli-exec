@@ -9,6 +9,8 @@ import (
 	"regexp"
 	"strconv"
 	"strings"
+
+	"motty/internal/netutil"
 )
 
 // What a person points at in terminal output and wants to do something with:
@@ -25,6 +27,8 @@ const (
 	actionFiles                     // show the folder of Target in the file browser
 	actionReveal                    // show Target in this computer's file manager
 	actionExtract                   // type the command that unpacks Target
+	actionSubnet                    // open subnet calculator pre-filled with Target
+	actionMAC                       // open MAC/OUI lookup pre-filled with Target
 )
 
 // detected is one thing the menu offers for the text under the pointer.
@@ -32,6 +36,7 @@ type detected struct {
 	kind   actionKind
 	target string // what the action works on
 	label  string // what the menu shows of it: the text as the user sees it
+	detail string // optional extra context (e.g., OUI vendor name)
 }
 
 var (
@@ -86,10 +91,38 @@ func classifyToken(token, user string) []detected {
 	if token == "" || len(token) > 300 {
 		return nil
 	}
+	if netItems, ok := classifyNetToken(token); ok {
+		return netItems
+	}
 	if place, ok := classifyPlace(token, user); ok {
 		return place
 	}
 	return classifyFile(token)
+}
+
+func classifyNetToken(token string) ([]detected, bool) {
+	if strings.ContainsAny(token, ":-.") {
+		if mac, err := netutil.ParseMAC(token); err == nil {
+			return []detected{
+				{kind: actionMAC, target: mac.Colon, label: token, detail: mac.Vendor},
+				{kind: actionCopy, target: token, label: token},
+			}, true
+		}
+	}
+	if strings.Contains(token, "/") &&
+		!strings.HasPrefix(token, "/") &&
+		!strings.HasPrefix(token, "~/") &&
+		!strings.HasPrefix(token, "./") &&
+		!strings.HasPrefix(token, "../") &&
+		!strings.Contains(token, "://") {
+		if _, err := netutil.ParseSubnet(token); err == nil {
+			return []detected{
+				{kind: actionSubnet, target: token, label: token},
+				{kind: actionCopy, target: token, label: token},
+			}, true
+		}
+	}
+	return nil, false
 }
 
 func classifyPlace(token, user string) ([]detected, bool) {

@@ -23,6 +23,7 @@ import (
 	"motty/internal/sshbrowser"
 	"motty/internal/sshconn"
 	"motty/internal/systemproxy"
+	"motty/internal/tftpfile"
 	layoutcore "motty/internal/workspace"
 
 	"github.com/vivaui/viva/app"
@@ -400,8 +401,6 @@ var (
 	hitPaneBarCloseList = tree.Sub(shellHits, tree.Name("pane-bar-close"))
 )
 
-const ()
-
 // TitlebarHeight is the height of the window bar the workbench paints under the
 // traffic lights. The window gives it to the platform as the custom titlebar
 // strip, so the lights are centered in it and dragging it moves the window.
@@ -480,7 +479,9 @@ type State struct {
 	dashboard          dashboardState
 	// httpFile is the HTTP file-server page: the folder it shares and the
 	// server that serves it.
-	httpFile httpFileState
+	httpFile           httpFileState
+	tftpFile           tftpFileState
+	fileServerModeTFTP bool
 	// clipboardDirty says the system clipboard changed since the desktop
 	// sessions were last offered it. It is set from any goroutine
 	// (ClipboardChanged) and cleared on the window's thread (Wake).
@@ -494,7 +495,9 @@ type State struct {
 	revealBusy        bool // only the window thread changes it; a worker returns over revealResults
 	inputConfirmation terminalInputConfirmation
 	// pasteReview holds the multi-line paste confirmation; see paste_review.go.
-	pasteReview pasteReviewUI
+	pasteReview  pasteReviewUI
+	cutoverGuard cutoverGuardUI
+	netTools     netToolsUI
 	// reveal is which password fields show their text rather than bullets.
 	reveal      secretReveal
 	sftpWindows map[uint32]*sftpWindow
@@ -999,6 +1002,8 @@ type State struct {
 	// fork: statusBarHidden hides the terminal status bar (status_bar.go); the
 	// bar is opt-in and stays hidden until the user asks for it in Settings.
 	statusBarHidden bool
+	// fork: cutoverGuardOff disables the high-risk paste/broadcast confirmation.
+	cutoverGuardOff bool
 	// fork: toolbarRailFolded collapses the terminal tools' side rail to its
 	// handle (toolbar_rail_fold.go); the column comes back at the handle's
 	// press, and the fold is remembered per device.
@@ -1302,6 +1307,7 @@ func (state *State) Close() {
 	state.stopUpdateCheck()
 	state.closeLocalProxySessions()
 	state.closeHTTPServer()
+	state.closeTFTPServer()
 	if state.options.Group != nil {
 		state.options.Group.leave(state)
 	}
@@ -1399,6 +1405,7 @@ func New(options Options) *State {
 		localProxyPort:        defaultLocalProxyPort,
 		lookupSystemProxy:     systemproxy.Lookup,
 		httpFile:              httpFileState{root: defaultHTTPFileRoot(), port: httpfile.DefaultPort, allowListing: true},
+		tftpFile:              tftpFileState{root: defaultHTTPFileRoot(), port: tftpfile.DefaultPort},
 		syncDelay:             syncDelayDefault,
 		syncRetryBase:         syncRetryBaseDefault,
 		update:                updateState{firstDelay: updateFirstDelayDefault, every: updateIntervalDefault},
@@ -1463,6 +1470,7 @@ func (state *State) loadApplicationProfile() {
 	state.initProxyList()
 	state.configDefaults = defaultsOf(state.snapshot())
 	config, saved, configBase, report, err := openConfig(state.options.StatePath, state.windowID)
+	configBase.preserveWindowFrame = !state.winChrome.remember
 	state.config, state.configBase = config, configBase
 	if config != nil && state.secrets.vault != nil {
 		state.secrets.vault.SetStamper(func() (string, error) {
@@ -1698,6 +1706,12 @@ func (state *State) EditorFor(hit gfx.ID) *text.Editor {
 		if hit == hitHTTPFilePort && state.activeSection == sectionHTTPFile {
 			return &state.httpFile.portEditor
 		}
+		if hit == hitTFTPDir && state.activeSection == sectionHTTPFile {
+			return &state.tftpFile.dirEditor
+		}
+		if hit == hitTFTPPort && state.activeSection == sectionHTTPFile {
+			return &state.tftpFile.portEditor
+		}
 	case modalNewHost:
 		if hit == hitDialogTags {
 			return &state.hostTagPicker().control.Query
@@ -1798,6 +1812,10 @@ func (state *State) EditorFor(hit gfx.ID) *text.Editor {
 	case modalPasteReview:
 		if hit == hitPasteReviewEditor && !state.pasteReview.readOnly {
 			return &state.pasteReview.editor
+		}
+	case modalNetTools:
+		if hit == hitNetToolsInput {
+			return &state.netTools.inputEditor
 		}
 	case modalForm:
 		return state.formEditor(hit)
@@ -2020,6 +2038,12 @@ func (state *State) click(id gfx.ID, feedback bool) {
 	switch state.modal {
 	case modalPasteReview:
 		state.clickPasteReview(id)
+		return
+	case modalCutoverGuard:
+		state.clickCutoverGuard(id)
+		return
+	case modalNetTools:
+		state.clickNetTools(id)
 		return
 	case modalNewHost:
 		state.clickHostDialog(id)
