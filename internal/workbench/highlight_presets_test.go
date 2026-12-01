@@ -33,6 +33,9 @@ func marks(state *State, line string) []highlight.Color {
 func TestAPresetIsTurnedOffInTheListAndStaysOff(t *testing.T) {
 	_, options := newWorld(t)
 	state := newTestState(t, options)
+	// The fork ships the eye off; these assertions are about the rules, so
+	// the switch is turned on first.
+	state.setHighlighting(true)
 	index := presetIndex(state, "error")
 	if index < 0 {
 		t.Fatal("the list holds no error preset")
@@ -60,6 +63,9 @@ func TestAPresetIsTurnedOffInTheListAndStaysOff(t *testing.T) {
 func TestAnEditedPresetIsKeptAndRestoresItsDefault(t *testing.T) {
 	_, options := newWorld(t)
 	state := newTestState(t, options)
+	// The fork ships the eye off; these assertions are about the rules, so
+	// the switch is turned on first.
+	state.setHighlighting(true)
 	index := presetIndex(state, "warning")
 	state.Click(hitSettingsHighlightManage)
 	state.Click(hitRuleManagerEdit.At(index))
@@ -135,6 +141,9 @@ func TestAStateFileFromBeforeThePresetsKeepsItsMeaning(t *testing.T) {
 		t.Fatal(err)
 	}
 	state := newTestState(t, options)
+	// The pre-preset file carries no eye; the fork reads it as off, and
+	// this test is about the rules' meaning, so the switch goes on.
+	state.setHighlighting(true)
 	rules := state.highlighting.rules
 	if len(rules) != 2+len(highlight.Presets()) || rules[0].Pattern != "deploy" || rules[1].Pattern != "error" {
 		t.Fatalf("rules = %+v, want the user's two first", rules)
@@ -181,6 +190,9 @@ func TestAPresetMissingFromTheFileTakesItsShippedPlace(t *testing.T) {
 func TestHighlightRulesReorderByTheirHandles(t *testing.T) {
 	_, options := newWorld(t)
 	state := newTestState(t, options)
+	// The fork ships the eye off; these assertions are about the rules, so
+	// the switch is turned on first.
+	state.setHighlighting(true)
 	state.highlighting.rules = state.highlighting.rules[:0]
 	state.addCustomHighlight(highlightRule{Pattern: "fail", Color: highlight.Blue})
 	state.addCustomHighlight(highlightRule{Pattern: "failed", Color: highlight.Green})
