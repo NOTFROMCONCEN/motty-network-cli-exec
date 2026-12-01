@@ -452,6 +452,10 @@ func appendSettingEntry(entries []configstore.Entry, base *configBase, defaults 
 		return nil, err
 	}
 	key := configstore.Key{Kind: kindSetting, ID: name}
+	if name == "highlight_enabled" {
+		_, held := base.payloads[key]
+		fmt.Println("ASE-DEBUG", name, "data=", string(data), "held=", held, "def=", defaults[key])
+	}
 	if _, held := base.payloads[key]; !held && defaults[key] == string(data) {
 		return entries, nil
 	}
