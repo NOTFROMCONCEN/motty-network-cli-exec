@@ -8,7 +8,6 @@ import (
 	"github.com/vivaui/viva/app"
 	"github.com/vivaui/viva/gfx"
 	"motty/internal/highlight"
-	"motty/internal/logcolor"
 	"motty/internal/sshconn"
 	"motty/internal/term"
 )
@@ -26,7 +25,7 @@ func buildWith(t testing.TB, input string, rules []highlight.Rule) *rowEntry {
 }
 
 func TestHighlightColorsTheMatchedWordsAndKeepsEveryOtherCell(t *testing.T) {
-	entry := buildWith(t, "ok: Permission denied now", logcolor.Rules())
+	entry := buildWith(t, "ok: Permission denied now", highlight.Builtin())
 	if entry.text != "ok: Permission denied now" {
 		t.Fatalf("text = %q", entry.text)
 	}
@@ -72,7 +71,7 @@ func TestBuiltinLogLevelsTakeTheirTerminalColors(t *testing.T) {
 }
 
 func TestHighlightLeavesTextAProgramAlreadyColoredAlone(t *testing.T) {
-	entry := buildWith(t, "\x1b[34merror\x1b[0m error", logcolor.Rules())
+	entry := buildWith(t, "\x1b[34merror\x1b[0m error", highlight.Builtin())
 	red := gfx.RGB(255, 150, 150)
 	first, last := entry.runs[0], entry.runs[len(entry.runs)-1]
 	if first.Color == red {
@@ -84,7 +83,7 @@ func TestHighlightLeavesTextAProgramAlreadyColoredAlone(t *testing.T) {
 }
 
 func TestHighlightFollowsWideCharactersToTheirCells(t *testing.T) {
-	entry := buildWith(t, "你好 error", logcolor.Rules())
+	entry := buildWith(t, "你好 error", highlight.Builtin())
 	red := gfx.RGB(255, 150, 150)
 	for _, run := range entry.runs {
 		if run.Column >= 5 && run.Color != red {
@@ -101,7 +100,7 @@ func TestHighlightingNothingCostsNoExtraWork(t *testing.T) {
 	screen := term.New(40, 3, 10)
 	screen.Write([]byte("nothing to see"))
 	look := darkPalette
-	look.highlight = highlight.Compile(logcolor.Rules())
+	look.highlight = highlight.Compile(highlight.Builtin())
 	cache.begin()
 	cache.row(screen.Row(0), 40, -1, cellSpan{}, &look, false)
 	if cells := cache.markCells(screen.Row(0), 40, look.highlight); cells != nil {
@@ -310,10 +309,14 @@ func TestAddingAHighlightRuleThroughTheDialogCompilesKeepsAndRestoresIt(t *testi
 	if !state.highlights.Empty() {
 		t.Fatal("rules are compiled although coloring is off")
 	}
+	// The open rule manager owns the presses, so it closes before the
+	// window-bar eye is reached — as the user closes it to reach the bar.
+	state.Click(hitRuleManagerClose)
 	state.Click(hitLogColoring)
 	if !state.highlights.Mark([]byte("HTTP 503"), make([]highlight.Color, 8)) {
 		t.Fatal("the new rule is not in the compiled set")
 	}
+	state.Click(hitSettingsHighlightManage)
 
 	restarted := newTestState(t, options)
 	if len(restarted.highlighting.rules) != len(state.highlighting.rules) || restarted.highlighting.rules[0] != rule {
@@ -660,7 +663,7 @@ func TestBroadcastStaysInItsTabAndNeverCarriesProtocolReplies(t *testing.T) {
 // A screen of log lines is prepared again whenever it scrolls, so what the
 // highlight rules add to preparing one line is what a busy terminal pays.
 func BenchmarkPrepareALogLine(b *testing.B) {
-	for name, rules := range map[string][]highlight.Rule{"no rules": nil, "builtin rules": logcolor.Rules()} {
+	for name, rules := range map[string][]highlight.Rule{"no rules": nil, "builtin rules": highlight.Builtin()} {
 		b.Run(name, func(b *testing.B) {
 			screen := term.New(120, 3, 10)
 			screen.Write([]byte("2026-10-17T10:11:12 host sshd[123]: Failed password for root from 192.168.1.20 port 22 ssh2"))
@@ -694,12 +697,14 @@ func TestAHighlightRuleWithAnExplicitColorIsKeptAcrossRestarts(t *testing.T) {
 	if err != nil || len(saved.Highlights) != 1 || saved.Highlights[0].Color != "#50fa7b" {
 		t.Fatalf("saved highlights = %+v, %v; want #50fa7b", saved.Highlights, err)
 	}
+	t.Logf("DEBUG saved.HighlightEnabled=%v state.off-after-set=%v", saved.HighlightEnabled, state.highlighting.off)
 	restarted := newTestState(t, options)
 	if custom := customHighlights(restarted); len(custom) != 1 || custom[0].Color != ink {
 		t.Fatalf("restored rules = %+v, want %v", custom, ink)
 	}
 	marks := make([]highlight.Color, len(level))
-	if !restarted.highlights.Mark([]byte(level), marks) || marks[0] != ink {
-		t.Fatalf("restored rule did not mark with its explicit color: %v", marks)
+	ok := restarted.highlights.Mark([]byte(level), marks)
+	if !ok || marks[0] != ink {
+		t.Fatalf("restored rule did not mark with its explicit color: %v (ink=%v ok=%v)", marks, ink, ok)
 	}
 }

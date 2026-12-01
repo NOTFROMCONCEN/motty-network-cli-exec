@@ -85,8 +85,10 @@ func TestImportHighlightRules(t *testing.T) {
 // and the JSON sniff is only a hint: such a file still imports as text.
 func TestImportingATextRuleThatBeginsLikeJSON(t *testing.T) {
 	state := importFile(t, "[Ee]rror | red | regex\nBSRKTN{2} | cyan | regex\n")
-	if len(state.highlighting.rules) != 2 {
-		t.Fatalf("rules = %d, want both text rules", len(state.highlighting.rules))
+	// The fork's list also holds the shipped presets; the imports are counted
+	// apart from them.
+	if got := customHighlights(state); len(got) != 2 {
+		t.Fatalf("rules = %d, want both text rules", len(got))
 	}
 	if state.highlighting.rules[0].Pattern != "[Ee]rror" || !state.highlighting.rules[0].Regex {
 		t.Fatalf("first rule = %+v", state.highlighting.rules[0])
