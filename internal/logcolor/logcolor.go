@@ -1,9 +1,9 @@
-// Package logcolor holds the coloring rules of a network terminal: the common
-// words of any CLI output, and the rules of a device's own log — the severity
-// of a syslog tag, the mnemonics of authentication failures, and the state
-// words of links. The highlight package marks the bytes of a line; this
-// package only says which rules deserve it. Its rules come from the logs of
-// real fleets: the %FACILITY-SEVERITY-MNEMONIC family (Cisco, Ruijie), the
+// Package logcolor holds the coloring rules of a network device's own log:
+// the severity of a syslog tag, the mnemonics of authentication failures, and
+// the state words of links. The common words of any CLI output live in the
+// highlight package's shipped presets; this package holds what they do not
+// cover. Its rules come from the logs of real fleets: the
+// %FACILITY-SEVERITY-MNEMONIC family (Cisco, Ruijie), the
 // %%01MODULE/SEVERITY/MNEMONIC family (Huawei VRP) and the state words of
 // interface tables.
 package logcolor
@@ -13,24 +13,12 @@ import "motty/internal/highlight"
 // RuleCount is how many rules Rules returns. Compile takes the user's rules
 // first, so this is also the room the built-in pack reserves out of
 // highlight.MaxRules.
-const RuleCount = 13
+const RuleCount = 9
 
-// Rules are the built-in rules in priority order: where two match the same
-// text, the earlier one colors it.
+// Rules are the device's own rules in priority order: where two match the
+// same text, the earlier one colors it.
 func Rules() []highlight.Rule {
-	return append(common(), device()...)
-}
-
-// common are the words any CLI output colors by: failures in red, warnings in
-// yellow, successes in green and addresses in cyan. They are what an operator
-// scanning a log is looking for.
-func common() []highlight.Rule {
-	return []highlight.Rule{
-		highlight.WordRule(highlight.Red, "error", "errors", "err", "fail", "fails", "failed", "failure", "fatal", "panic", "denied", "refused", "critical", "exception", "traceback", "segfault", "segmentation fault"),
-		highlight.WordRule(highlight.Yellow, "warn", "warning", "warnings", "deprecated", "timeout", "timed out", "retrying"),
-		highlight.WordRule(highlight.Green, "ok", "success", "successful", "successfully", "passed", "done", "connected", "active"),
-		highlight.IPv4Rule(),
-	}
+	return device()
 }
 
 // device colors a network device's own log. The severity rules color the tag

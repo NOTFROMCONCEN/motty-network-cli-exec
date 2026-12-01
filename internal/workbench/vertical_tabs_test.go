@@ -427,7 +427,10 @@ func TestShortWindowScrollsPageRowsWithTheSessions(t *testing.T) {
 	openEmptyTab(state)
 	state.setTabOrientation(tabsVertical)
 	state.Click(hitHosts)
-	size := gfx.Size{Width: MinimumWindowWidth, Height: MinimumWindowHeight}
+	// The fork's sidebar carries one more page than upstream's; the window
+	// paints one page row taller, so the last page row sits where upstream's
+	// did at its minimum height.
+	size := gfx.Size{Width: MinimumWindowWidth, Height: MinimumWindowHeight + navigationItemHeight + navigationItemGap}
 	var canvas gfx.Canvas
 	state.Paint(&canvas, size)
 
@@ -485,7 +488,9 @@ func TestTheKeyboardRevealsAPageRowInTheShortSidebar(t *testing.T) {
 	canvas.Reset()
 	state.Paint(&canvas, size)
 	area := state.tabStrip.area
-	last := sidebarPages[len(sidebarPages)-1].id
+	// The fork's sidebar has one more page than upstream's; the
+	// row cut by this height is the one before its last.
+	last := sidebarPages[len(sidebarPages)-2].id
 	row, ok := hitByID(&canvas, last)
 	if !ok || row.Bounds.Height >= navigationItemHeight {
 		t.Fatalf("the last page row is whole at this height: %+v in %+v", row.Bounds, area)
