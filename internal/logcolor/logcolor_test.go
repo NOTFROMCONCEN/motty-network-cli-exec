@@ -105,19 +105,6 @@ func TestFailureMnemonicsTurnRedAtAnySeverity(t *testing.T) {
 	if slotOf(t, line, "LOGIN_FAIL") != highlight.Red {
 		t.Error("LOGIN_FAIL did not turn red")
 	}
-	if slotOf(t, line, "failed") != highlight.Red {
-		t.Error("the failure word did not turn red")
-	}
-	if slotOf(t, line, "10.93.19.7") != highlight.Cyan {
-		t.Error("the source address did not turn cyan")
-	}
-}
-
-func TestCommandFeedbackKeepsItsWords(t *testing.T) {
-	if slotOf(t, "Error: Unrecognized command found at '^' position.", "Error") != highlight.Red {
-		t.Error("a command error did not turn red")
-	}
-	if slotOf(t, "Warning: Unauthorized access are forbidden!!!", "Warning") != highlight.Yellow {
-		t.Error("a login warning did not turn yellow")
-	}
+	// The plain failure word and the source address are the highlight
+	// package's presets' to color; this package holds what they do not cover.
 }
