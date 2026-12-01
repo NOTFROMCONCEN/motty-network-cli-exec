@@ -803,7 +803,6 @@ func (state *State) snapshot() savedState {
 		}
 		saved.WindowMaximized = state.savedWindowMaximized()
 	}
-	saved.WindowMaximized = state.savedWindowMaximized()
 	saved.HighlightEnabled = !state.highlighting.off
 	if state.highlighting.builtinOff {
 		saved.HighlightBuiltin = "off"

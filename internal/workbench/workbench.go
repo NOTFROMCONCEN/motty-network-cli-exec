@@ -1411,13 +1411,18 @@ func (state *State) Close() {
 func New(options Options) *State {
 	messages := i18n.For(i18n.English)
 	state := &State{
-		notes:              notesUI{noteDraft: &noteDraft{}},
-		options:            options.withDefaults(),
-		post:               options.Post,
-		setMenuBar:         options.SetMenuBar,
-		windowID:           max(1, options.WindowID),
-		elevated:           options.Elevated,
-		elevatedShell:      options.StartShell,
+		notes:         notesUI{noteDraft: &noteDraft{}},
+		options:       options.withDefaults(),
+		post:          options.Post,
+		setMenuBar:    options.SetMenuBar,
+		windowID:      max(1, options.WindowID),
+		elevated:      options.Elevated,
+		elevatedShell: options.StartShell,
+		// The eye ships off: coloring starts only when the profile's saved
+		// choice, read during the restore, turns it on. Set here so a snapshot
+		// taken before the restore — the defaults' pristine one — already
+		// carries the saved form of the off state.
+		highlighting:       highlightUI{off: true},
 		revealResults:      make(chan revealResult, 1),
 		nextSessionID:      1,
 		nextHostID:         1,
@@ -1521,6 +1526,9 @@ func (state *State) loadApplicationProfile() {
 	state.initProxyList()
 	state.configDefaults = defaultsOf(state.snapshot())
 	config, saved, configBase, report, err := state.openProfile()
+	// The netops remembered window frame lives in the device document; a
+	// window that does not remember the frame leaves the one already there.
+	configBase.preserveWindowFrame = !state.winChrome.remember
 	state.config, state.configBase = config, configBase
 	if config != nil && state.secrets.vault != nil {
 		state.secrets.vault.SetStamper(func() (string, error) {

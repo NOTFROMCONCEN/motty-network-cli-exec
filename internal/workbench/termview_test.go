@@ -8,12 +8,11 @@ import (
 
 	"github.com/vivaui/viva/gfx"
 	"motty/internal/highlight"
-	"motty/internal/logcolor"
 	"motty/internal/term"
 )
 
 func TestResizeReusesRowsWhoseContentStillFits(t *testing.T) {
-	for _, rules := range [][]highlight.Rule{nil, logcolor.Rules()} {
+	for _, rules := range [][]highlight.Rule{nil, highlight.Builtin()} {
 		screen := term.New(40, 3, 10)
 		screen.Write([]byte("error: 你好 é"))
 		look := darkPalette
