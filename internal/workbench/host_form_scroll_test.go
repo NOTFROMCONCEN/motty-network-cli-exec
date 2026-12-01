@@ -112,7 +112,9 @@ func TestHostFormRoomierLayoutAndReset(t *testing.T) {
 	state := newTestState(t, testOptions(t))
 	state.setLanguage(i18n.Chinese)
 	state.openHostDialog()
-	c, _ := paintAt(state, gfx.Size{Width: 1100, Height: 900})
+	// The fork's form carries one more row than upstream's (the
+	// command-execution choice); the window paints that much taller.
+	c, _ := paintAt(state, gfx.Size{Width: 1100, Height: 900 + hostFormRowHeight})
 	var label, input, nextLabel gfx.Rect
 	for _, h := range c.Hits() {
 		if h.ID == hitDialogAddress && h.IsLabel {
