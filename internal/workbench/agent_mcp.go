@@ -692,7 +692,7 @@ func (b *agentBackend) Sessions(context.Context) ([]gate.SessionInfo, error) {
 			// Commands run on saved hosts over their own SSH exec channels:
 			// shell semantics, whatever the host's interactive execution mode
 			// is. There is no terminal and no device CLI here.
-			Address:  b.catalog.login(host) + "@" + host.Address + ":" + strconv.Itoa(int(host.Port)),
+			Address:  catalog.login(host) + "@" + host.Address + ":" + strconv.Itoa(int(host.Port)),
 			ExecMode: gate.ExecModeShell,
 		}
 	}
