@@ -62,6 +62,18 @@ type Config struct {
 	// when both are set; empty means the network this machine is on is trusted.
 	User     string
 	Password string
+	// fork: OnEvent receives completed transfer/request events when set.
+	OnEvent func(Event)
+}
+
+// fork: Event describes one completed HTTP file server request for live logs.
+type Event struct {
+	Time   time.Time
+	Client string
+	Op     string
+	Path   string
+	Bytes  int64
+	Err    string
 }
 
 // Validate reports the first reason the configuration cannot run.
