@@ -6,6 +6,7 @@ import (
 	"fmt"
 	"html"
 	"io"
+	"net"
 	"net/http"
 	"net/url"
 	"os"
@@ -14,7 +15,23 @@ import (
 	"sort"
 	"strconv"
 	"strings"
+	"time"
 )
+
+// fork: emit sends a completed request event to Config.OnEvent when configured.
+func (server *Server) emit(r *http.Request, op, reqPath string, bytes int64, errText string) {
+	server.mu.Lock()
+	fn := server.config.OnEvent
+	server.mu.Unlock()
+	if fn == nil {
+		return
+	}
+	client := r.RemoteAddr
+	if host, _, err := net.SplitHostPort(client); err == nil {
+		client = host
+	}
+	fn(Event{Time: time.Now(), Client: client, Op: op, Path: reqPath, Bytes: bytes, Err: errText})
+}
 
 // serve answers one request. It counts the request, watches it in flight and
 // sends anything the switches do not allow away before a file is touched.
@@ -82,11 +99,13 @@ func (server *Server) serveRead(w http.ResponseWriter, r *http.Request) {
 	info, err := os.Stat(full)
 	if err != nil {
 		http.Error(w, "not found", http.StatusNotFound)
+		server.emit(r, r.Method, r.URL.Path, 0, "404 not found")
 		return
 	}
 	if info.IsDir() {
 		if !listing {
 			http.Error(w, "directory listing is off", http.StatusForbidden)
+			server.emit(r, r.Method, r.URL.Path, 0, "403 forbidden")
 			return
 		}
 		// Without the trailing slash the listing's relative links would
@@ -97,16 +116,19 @@ func (server *Server) serveRead(w http.ResponseWriter, r *http.Request) {
 			return
 		}
 		server.writeListing(w, r, full)
+		server.emit(r, r.Method, r.URL.Path, 0, "")
 		return
 	}
 	file, err := os.Open(full)
 	if err != nil {
 		http.Error(w, "not found", http.StatusNotFound)
+		server.emit(r, r.Method, r.URL.Path, 0, "404 not found")
 		return
 	}
 	defer file.Close()
 	server.downloaded.Add(uint64(info.Size()))
 	http.ServeContent(w, r, info.Name(), info.ModTime(), file)
+	server.emit(r, r.Method, r.URL.Path, info.Size(), "")
 }
 
 // serveUpload writes the request body to the file the path names. The parent
@@ -118,28 +140,34 @@ func (server *Server) serveUpload(w http.ResponseWriter, r *http.Request, reques
 	server.mu.Unlock()
 	if !allowed {
 		http.Error(w, "uploads are off", http.StatusForbidden)
+		server.emit(r, r.Method, requestPath, 0, "403 uploads off")
 		return
 	}
 	full, err := server.resolve(requestPath)
 	if err != nil {
 		http.Error(w, err.Error(), http.StatusBadRequest)
+		server.emit(r, r.Method, requestPath, 0, err.Error())
 		return
 	}
 	if info, err := os.Stat(full); err == nil && info.IsDir() {
 		http.Error(w, "the path is a directory", http.StatusConflict)
+		server.emit(r, r.Method, requestPath, 0, "409 is directory")
 		return
 	}
 	if err := os.MkdirAll(filepath.Dir(full), 0o755); err != nil {
 		http.Error(w, "cannot make the folder", http.StatusInternalServerError)
+		server.emit(r, r.Method, requestPath, 0, "500 mkdir failed")
 		return
 	}
 	written, err := writeFile(full, r.Body)
 	if err != nil {
 		http.Error(w, "cannot write the file", http.StatusInternalServerError)
+		server.emit(r, r.Method, requestPath, 0, "500 write failed")
 		return
 	}
 	server.uploaded.Add(uint64(written))
 	w.WriteHeader(http.StatusCreated)
+	server.emit(r, r.Method, requestPath, written, "")
 }
 
 // serveForm saves every file a multipart POST carries, under the directory the
@@ -193,6 +221,7 @@ func (server *Server) serveForm(w http.ResponseWriter, r *http.Request) {
 			return
 		}
 		server.uploaded.Add(uint64(written))
+		server.emit(r, "POST", path.Join(r.URL.Path, name), written, "")
 		saved++
 	}
 	w.WriteHeader(http.StatusCreated)
@@ -207,28 +236,34 @@ func (server *Server) serveDelete(w http.ResponseWriter, r *http.Request) {
 	server.mu.Unlock()
 	if !allowed {
 		http.Error(w, "deletes are off", http.StatusForbidden)
+		server.emit(r, "DELETE", r.URL.Path, 0, "403 deletes off")
 		return
 	}
 	full, err := server.resolve(r.URL.Path)
 	if err != nil {
 		http.Error(w, err.Error(), http.StatusBadRequest)
+		server.emit(r, "DELETE", r.URL.Path, 0, err.Error())
 		return
 	}
 	info, err := os.Stat(full)
 	if err != nil {
 		http.Error(w, "not found", http.StatusNotFound)
+		server.emit(r, "DELETE", r.URL.Path, 0, "404 not found")
 		return
 	}
 	if info.IsDir() {
 		if err := os.Remove(full); err != nil {
 			http.Error(w, "the folder is not empty", http.StatusConflict)
+			server.emit(r, "DELETE", r.URL.Path, 0, "409 not empty")
 			return
 		}
 	} else if err := os.Remove(full); err != nil {
 		http.Error(w, "cannot delete the file", http.StatusInternalServerError)
+		server.emit(r, "DELETE", r.URL.Path, 0, "500 delete failed")
 		return
 	}
 	w.WriteHeader(http.StatusNoContent)
+	server.emit(r, "DELETE", r.URL.Path, 0, "")
 }
 
 // writeFile copies body into path and returns how many bytes landed. A failure
