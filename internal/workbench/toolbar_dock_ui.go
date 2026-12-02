@@ -127,6 +127,10 @@ func (state *State) registerToolbarDockTool(canvas *gfx.Canvas, tool barTool, zo
 	if tool.id == hitTransferCenter {
 		state.paintTransferBadge(canvas)
 	}
+	// fork: green running indicator dot on File Server toolbar icon.
+	if tool.id == hitForkFileServer && state.fileServerAnyRunning() {
+		canvas.Rounded(gfx.Rect{X: bounds.X + bounds.Width - 8, Y: bounds.Y + 2, Width: 6, Height: 6}, 3, state.pal.success)
+	}
 	if tool.id == hitWindowLocalTerminal {
 		state.openLocalShellPickerOn(canvas, tool.id, false)
 	}

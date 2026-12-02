@@ -105,6 +105,25 @@ type ForkMessages struct {
 	TFTPStopFailedFmt   string
 	TFTPLastFileFmt     string
 	TFTPCopiedCommand   string
+
+	// Standalone File Server window (Xshell/Xftp style).
+	FileServerWindowTitle     string
+	FileServerToolbarHint     string
+	FileServerOpenFolder      string
+	FileServerRefreshFiles    string
+	FileServerFilesTitle      string
+	FileServerFilesEmpty      string
+	FileServerCopyURL         string
+	FileServerCopyCmd         string
+	FileServerCopiedItemFmt   string
+	FileServerLogTitle        string
+	FileServerLogEmpty        string
+	FileServerLogClear        string
+	FileServerBgRunningHint   string
+	FileServerColName         string
+	FileServerColSize         string
+	FileServerColModified     string
+	FileServerColAction       string
 }
 
 var englishFork = ForkMessages{
@@ -193,6 +212,24 @@ var englishFork = ForkMessages{
 	TFTPStopFailedFmt:   "Could not stop TFTP server: %v",
 	TFTPLastFileFmt:     "Last transfer: %s",
 	TFTPCopiedCommand:   "Copied TFTP command.",
+
+	FileServerWindowTitle:   "File Server",
+	FileServerToolbarHint:   "File Server (HTTP / TFTP)",
+	FileServerOpenFolder:    "Open Folder",
+	FileServerRefreshFiles:  "Refresh",
+	FileServerFilesTitle:    "Shared Files",
+	FileServerFilesEmpty:    "Folder is empty or inaccessible.",
+	FileServerCopyURL:       "Copy URL",
+	FileServerCopyCmd:       "Copy Cmd",
+	FileServerCopiedItemFmt: "Copied: %s",
+	FileServerLogTitle:      "Transfer Log",
+	FileServerLogEmpty:      "No transfers recorded yet.",
+	FileServerLogClear:      "Clear",
+	FileServerBgRunningHint: "Closing this window keeps running servers alive in the background.",
+	FileServerColName:       "Name",
+	FileServerColSize:       "Size",
+	FileServerColModified:   "Modified",
+	FileServerColAction:     "Action",
 }
 
 var chineseFork = ForkMessages{
@@ -281,6 +318,24 @@ var chineseFork = ForkMessages{
 	TFTPStopFailedFmt:   "无法停止 TFTP 服务：%v",
 	TFTPLastFileFmt:     "最近传输：%s",
 	TFTPCopiedCommand:   "已复制 TFTP 示例命令。",
+
+	FileServerWindowTitle:   "文件服务器",
+	FileServerToolbarHint:   "文件服务器 (HTTP / TFTP)",
+	FileServerOpenFolder:    "打开目录",
+	FileServerRefreshFiles:  "刷新",
+	FileServerFilesTitle:    "共享目录文件",
+	FileServerFilesEmpty:    "目录为空或无法读取。",
+	FileServerCopyURL:       "复制链接",
+	FileServerCopyCmd:       "复制命令",
+	FileServerCopiedItemFmt: "已复制：%s",
+	FileServerLogTitle:      "实时传输日志",
+	FileServerLogEmpty:      "暂无传输记录。",
+	FileServerLogClear:      "清空",
+	FileServerBgRunningHint: "关闭此窗口后，已启动的服务将继续在 Motty 后台运行。",
+	FileServerColName:       "名称",
+	FileServerColSize:       "大小",
+	FileServerColModified:   "修改时间",
+	FileServerColAction:     "操作",
 }
 
 var traditionalFork = ForkMessages{
@@ -369,4 +424,22 @@ var traditionalFork = ForkMessages{
 	TFTPStopFailedFmt:   "無法停止 TFTP 服務：%v",
 	TFTPLastFileFmt:     "最近傳輸：%s",
 	TFTPCopiedCommand:   "已複製 TFTP 範例指令。",
+
+	FileServerWindowTitle:   "檔案伺服器",
+	FileServerToolbarHint:   "檔案伺服器 (HTTP / TFTP)",
+	FileServerOpenFolder:    "開啟資料夾",
+	FileServerRefreshFiles:  "重新整理",
+	FileServerFilesTitle:    "共享資料夾檔案",
+	FileServerFilesEmpty:    "資料夾為空或無法讀取。",
+	FileServerCopyURL:       "複製連結",
+	FileServerCopyCmd:       "複製指令",
+	FileServerCopiedItemFmt: "已複製：%s",
+	FileServerLogTitle:      "即時傳輸記錄",
+	FileServerLogEmpty:      "尚無傳輸記錄。",
+	FileServerLogClear:      "清空",
+	FileServerBgRunningHint: "關閉此視窗後，已啟動的服務將繼續在 Motty 背景執行。",
+	FileServerColName:       "名稱",
+	FileServerColSize:       "大小",
+	FileServerColModified:   "修改時間",
+	FileServerColAction:     "操作",
 }

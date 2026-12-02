@@ -28,7 +28,10 @@ type toolbarSpec struct {
 // available in a particular connection/split/local-files context.
 var toolbarCatalog = [3][]toolbarSpec{
 	toolbarWindow: {
-		{"transfers", hitTransferCenter, iconTransfer}, {"hosts", hitHostsPanel, iconDirectoryTree}, {"assistant", hitAIToggle, iconBot},
+		{"transfers", hitTransferCenter, iconTransfer},
+		// fork: standalone File Server quick-launch button (Xshell/Xftp style).
+		{"file-server", hitForkFileServer, iconHTTPFile},
+		{"hosts", hitHostsPanel, iconDirectoryTree}, {"assistant", hitAIToggle, iconBot},
 		{"local-terminal", hitWindowLocalTerminal, iconTerminal}, {"terminal-only", hitTerminalOnlyToggle, iconSquareTerminal},
 		{"commands", hitCommandPalette, iconSearch},
 		{"log-coloring", hitLogColoring, iconEye},
@@ -242,6 +245,8 @@ func (state *State) toolbarLabel(id gfx.ID) string {
 	switch id {
 	case hitTransferCenter:
 		return m.Transfers.Title
+	case hitForkFileServer: // fork
+		return m.Fork.FileServerToolbarHint
 	case hitHostsPanel:
 		return m.HostsPanel.Toggle
 	case hitAIToggle:
