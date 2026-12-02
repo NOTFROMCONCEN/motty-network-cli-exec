@@ -66,6 +66,18 @@ type Config struct {
 	AllowUpload bool
 	// TransferTimeout overrides the per-packet wait timeout when positive (mainly for tests).
 	TransferTimeout time.Duration
+	// fork: OnEvent receives completed TFTP transfer events when set.
+	OnEvent func(Event)
+}
+
+// fork: Event describes one completed TFTP transfer for live logs.
+type Event struct {
+	Time   time.Time
+	Client string
+	Op     string
+	Path   string
+	Bytes  int64
+	Err    string
 }
 
 // Validate checks that the configuration can start a listener.
@@ -283,6 +295,24 @@ func (s *Server) recordLastFile(name string) {
 	s.mu.Unlock()
 }
 
+// fork: emit sends a completed TFTP transfer event to Config.OnEvent when set.
+func (s *Server) emit(peer net.Addr, op, name string, bytes int64, errText string) {
+	s.mu.Lock()
+	fn := s.config.OnEvent
+	s.mu.Unlock()
+	if fn == nil {
+		return
+	}
+	client := ""
+	if peer != nil {
+		client = peer.String()
+		if host, _, err := net.SplitHostPort(client); err == nil {
+			client = host
+		}
+	}
+	fn(Event{Time: time.Now(), Client: client, Op: op, Path: name, Bytes: bytes, Err: errText})
+}
+
 func (s *Server) serve(ctx context.Context, conn net.PacketConn) {
 	defer s.wg.Done()
 	buf := make([]byte, maxPacketBytes)
@@ -430,6 +460,7 @@ func (s *Server) serveRead(ctx context.Context, conn net.PacketConn, peer net.Ad
 			code = errAccessViolation
 		}
 		_, _ = conn.WriteTo(encodeError(code, "cannot open file"), peer)
+		s.emit(peer, "RRQ", reqName, 0, "file not found")
 		return
 	}
 	defer file.Close()
@@ -437,6 +468,7 @@ func (s *Server) serveRead(ctx context.Context, conn net.PacketConn, peer net.Ad
 	info, err := file.Stat()
 	if err != nil || info.IsDir() {
 		_, _ = conn.WriteTo(encodeError(errNotFound, "not a regular file"), peer)
+		s.emit(peer, "RRQ", reqName, 0, "not a regular file")
 		return
 	}
 
@@ -448,16 +480,19 @@ func (s *Server) serveRead(ctx context.Context, conn net.PacketConn, peer net.Ad
 	if len(ackPairs) > 0 {
 		oack := encodeOACK(ackPairs)
 		if !sendAndWaitACK(ctx, conn, peer, oack, 0, opts.timeout, recvBuf) {
+			s.emit(peer, "RRQ", reqName, 0, "oack timeout")
 			return
 		}
 	}
 
 	blockBuf := make([]byte, 4+opts.blksize)
 	var block uint16 = 1
+	var total int64
 	for {
 		n, readErr := io.ReadFull(file, blockBuf[4:])
 		if readErr != nil && !errors.Is(readErr, io.EOF) && !errors.Is(readErr, io.ErrUnexpectedEOF) {
 			_, _ = conn.WriteTo(encodeError(errUndefined, "read error"), peer)
+			s.emit(peer, "RRQ", reqName, total, "read error")
 			return
 		}
 		binary.BigEndian.PutUint16(blockBuf[0:2], opDATA)
@@ -465,11 +500,14 @@ func (s *Server) serveRead(ctx context.Context, conn net.PacketConn, peer net.Ad
 		pkt := blockBuf[:4+n]
 
 		if !sendAndWaitACK(ctx, conn, peer, pkt, block, opts.timeout, recvBuf) {
+			s.emit(peer, "RRQ", reqName, total, "transfer timeout")
 			return
 		}
 		s.downloaded.Add(uint64(n))
+		total += int64(n)
 		if n < opts.blksize {
 			s.recordLastFile(filepath.Base(target))
+			s.emit(peer, "RRQ", reqName, total, "")
 			return
 		}
 		block++
@@ -479,6 +517,7 @@ func (s *Server) serveRead(ctx context.Context, conn net.PacketConn, peer net.Ad
 func (s *Server) serveWrite(ctx context.Context, conn net.PacketConn, peer net.Addr, reqName, target string, opts transferOptions, ackPairs []string) {
 	if !s.allowUpload() {
 		_, _ = conn.WriteTo(encodeError(errAccessViolation, "uploads disabled"), peer)
+		s.emit(peer, "WRQ", reqName, 0, "uploads disabled")
 		return
 	}
 	if opts.hasTsize {
@@ -512,11 +551,13 @@ func (s *Server) serveWrite(ctx context.Context, conn net.PacketConn, peer net.A
 
 	lastACK := initialPkt
 	var expectedBlock uint16 = 1
+	var total int64
 	recvBuf := make([]byte, maxPacketBytes)
 
 	for {
 		pkt, from, ok := exchangeDataPacket(ctx, conn, peer, lastACK, expectedBlock, opts.timeout, recvBuf)
 		if !ok {
+			s.emit(peer, "WRQ", reqName, total, "transfer timeout")
 			return
 		}
 		peer = from
@@ -524,14 +565,17 @@ func (s *Server) serveWrite(ctx context.Context, conn net.PacketConn, peer net.A
 		if len(data) > 0 {
 			if _, err := tmp.Write(data); err != nil {
 				_, _ = conn.WriteTo(encodeError(errDiskFull, "write failed"), peer)
+				s.emit(peer, "WRQ", reqName, total, "write failed")
 				return
 			}
 			s.uploaded.Add(uint64(len(data)))
+			total += int64(len(data))
 		}
 		ack := encodeACK(expectedBlock)
 		if len(data) < opts.blksize {
 			if err := tmp.Close(); err != nil {
 				_, _ = conn.WriteTo(encodeError(errDiskFull, "close failed"), peer)
+				s.emit(peer, "WRQ", reqName, total, "close failed")
 				return
 			}
 			if err := os.Rename(tmpPath, target); err != nil {
@@ -540,6 +584,7 @@ func (s *Server) serveWrite(ctx context.Context, conn net.PacketConn, peer net.A
 				_ = os.Remove(target)
 				if err := os.Rename(tmpPath, target); err != nil {
 					_, _ = conn.WriteTo(encodeError(errFileExists, "cannot save file"), peer)
+					s.emit(peer, "WRQ", reqName, total, "cannot save file")
 					return
 				}
 			}
@@ -547,6 +592,7 @@ func (s *Server) serveWrite(ctx context.Context, conn net.PacketConn, peer net.A
 			s.recordLastFile(filepath.Base(reqName))
 			// Send final ACK only after the uploaded file is closed and committed to disk.
 			_, _ = conn.WriteTo(ack, peer)
+			s.emit(peer, "WRQ", reqName, total, "")
 			return
 		}
 		lastACK = ack

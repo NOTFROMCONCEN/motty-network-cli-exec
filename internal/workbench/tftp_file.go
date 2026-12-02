@@ -99,6 +99,8 @@ func (state *State) tftpFileConfig() tftpfile.Config {
 		Port:        state.tftpFile.port,
 		Host:        state.tftpFile.host,
 		AllowUpload: state.tftpFile.allowUpload,
+		// fork: stream transfer events to the standalone File Server window log.
+		OnEvent: state.onTFTPFileEvent,
 	}
 }
 

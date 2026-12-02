@@ -101,6 +101,8 @@ func (state *State) httpFileConfig() httpfile.Config {
 		AllowUpload:  state.httpFile.allowUpload,
 		AllowDelete:  state.httpFile.allowDelete,
 		AllowListing: state.httpFile.allowListing,
+		// fork: stream transfer events to the standalone File Server window log.
+		OnEvent: state.onHTTPFileEvent,
 	}
 }
 
