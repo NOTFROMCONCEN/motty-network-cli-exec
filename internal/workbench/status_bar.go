@@ -195,6 +195,10 @@ func (state *State) clickFork(id gfx.ID) bool {
 		state.openNetToolsDialog("")
 		return true
 	}
+	if id == hitForkFileServer {
+		state.openFileServerWindow()
+		return true
+	}
 	if index, ok := id.In(hitStatusBarQuickOp); ok {
 		state.runStatusBarQuickOp(index)
 		return true

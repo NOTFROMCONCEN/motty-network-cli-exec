@@ -535,6 +535,9 @@ type State struct {
 	httpFile           httpFileState
 	tftpFile           tftpFileState
 	fileServerModeTFTP bool
+	// fork: standalone File Server window and live transfer log buffer.
+	fileServerWindow *fileServerWindow
+	fileServerLog    fileServerLogBuffer
 	// clipboardDirty says the system clipboard changed since the desktop
 	// sessions were last offered it. It is set from any goroutine
 	// (ClipboardChanged) and cleared on the window's thread (Wake).
@@ -1532,6 +1535,8 @@ func (state *State) Close() {
 	state.closeRemoteToolsWindows()
 	state.closeFileWindows()
 	state.closeSFTPWindows()
+	// fork: close standalone File Server window on workbench shutdown.
+	state.closeFileServerWindow()
 	if state.update.install.cancel != nil {
 		state.update.install.cancel()
 		state.update.install.cancel = nil
@@ -1915,6 +1920,8 @@ func (state *State) invalidateContentWindows() {
 		}
 	}
 	state.fileWindows.invalidate()
+	// fork: repaint standalone File Server window on appearance change.
+	state.invalidateFileServerWindow()
 }
 
 // systemLogin is the account name SSH uses for a host that names none.
@@ -2671,13 +2678,8 @@ func (state *State) click(id gfx.ID, feedback bool) {
 		state.setActiveSection(sectionWorkspaces)
 		state.save()
 	case id == hitHTTPFile:
-		if session, ok := state.sessionByIDPointer(state.activeSessionID); ok {
-			state.releaseIdleSFTP(session)
-		}
-		state.clearBroadcast()
-		state.activeSection = sectionHTTPFile
-		state.httpFileEntered()
-		state.save()
+		// fork: open standalone File Server window (falls back to embedded page when unavailable).
+		state.openFileServerWindow()
 	case id == hitNewTab || id == hitVerticalTabsNew:
 		if state.terminalOnly {
 			state.openLocalTerminal()

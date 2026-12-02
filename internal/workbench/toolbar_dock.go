@@ -240,6 +240,10 @@ func (state *State) windowDockTool(spec toolbarSpec) barTool {
 		if state.transfers.open {
 			tool.style = iconButtonActive
 		}
+	case hitForkFileServer: // fork: highlight when server is running or window is open
+		if state.fileServerAnyRunning() || (state.fileServerWindow != nil && !state.fileServerWindow.closed) {
+			tool.style = iconButtonActive
+		}
 	case hitHostsPanel:
 		if state.hostsPanelVisible() {
 			tool.style = iconButtonActive
