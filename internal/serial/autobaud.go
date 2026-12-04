@@ -2,7 +2,6 @@ package serial
 
 import (
 	"context"
-	"io"
 	"time"
 	"unicode"
 	"unicode/utf8"
@@ -50,7 +49,7 @@ func StartAuto(ctx context.Context, config Config) (*Session, error) {
 func startAutoWith(
 	ctx context.Context,
 	config Config,
-	openPort func(string, Settings) (io.ReadWriteCloser, error),
+	openPort func(string, Settings) (device, error),
 	rates []int32,
 	timings probeTimings,
 ) (*Session, error) {
@@ -62,7 +61,7 @@ func startAutoWith(
 		if err != nil {
 			return nil, err
 		}
-		session := newSession(port, config.Notify)
+		session := newSession(port, config.Device, config.Notify)
 		session.setLine(config.Settings, false)
 		return session, nil
 	}
@@ -111,7 +110,7 @@ func startAutoWith(
 	if err != nil {
 		return nil, err
 	}
-	session := newSession(port, config.Notify)
+	session := newSession(port, config.Device, config.Notify)
 	session.attach(config.Notify, finalSettings, matched, replay)
 	return session, nil
 }
@@ -120,7 +119,7 @@ func probeSingleBaud(
 	ctx context.Context,
 	device string,
 	candidate Settings,
-	openPort func(string, Settings) (io.ReadWriteCloser, error),
+	openPort func(string, Settings) (device, error),
 	timings probeTimings,
 ) (*Session, []byte, probeScore, error) {
 	port, err := openPort(device, candidate)
@@ -128,7 +127,7 @@ func probeSingleBaud(
 		return nil, nil, probeNone, err
 	}
 	wake := make(chan struct{}, 1)
-	session := newSession(port, func() {
+	session := newSession(port, device, func() {
 		select {
 		case wake <- struct{}{}:
 		default:
