@@ -1,0 +1,26 @@
+{
+  "version": "0.4.58.1",
+  "tag": "v0.4.58-netcli-build.1-genshin",
+  "source": "https://github.com/NOTFROMCONCEN/motty-network-cli-exec/releases/tag/v0.4.58-netcli-build.1-genshin",
+  "notes": "基于上游 t8y2/motty **v0.4.58 主线**（rebase 至 `312b146c`：v0.4.52~v0.4.58 七个版本 tag 全量并入，共 121 个上游提交）的 Genshin 系列版本（0.4.58.1）。基线变更，构建号重置为 1。\n\n本版是纯同步版本：fork 自身功能（跳板模式、内网模式、HTTP 文件服务器、Net CLI 设备直发、AI 网络运维工具、设备日志着色、UI 一期状态栏/紧凑密度、netops 快捷运维/网络工具箱/TFTP/切换守护、串口自动波特率）全部延续。\n\n## 来自上游 v0.4.52 ~ v0.4.58（精选）\n\n- **终端**：逐行粘贴间隔可配置、本地系统徽标显示、窗口栏展示活动广播、同步输出期间视图稳定\n- **SFTP**：拖拽文件路径键入终端、覆盖上传前并排详情、导航到上级时展开子目录、复制当前目录路径、文件大小冲突对话框格式化\n- **SSH**：按主机配置环境变量、链路检测按静默判定、登录无密钥时标注 ssh-agent 名称\n- **主机**：按连接类型筛选、水平标签最大宽度可配\n- **编辑器**：紧凑查找替换栏、配置折叠\n- **RDP**：主机菜单反映连接状态\n- **监控**：仪表板显示 CPU 负载均值\n- **MCP**：支持固定 HTTP 端口\n- **AI**：GLM 仅发送其 API 接受的推理等级\n- **其他**：代理不可达时直接重试更新、文件重命名外部点击可选确认、大链接文件夹性能修复、传输详情展示文件列表\n\n## fork 侧延续与适配\n\n- 跳板模式、内网模式、HTTP 文件服务器、批量粘贴主机、Xshell/SecureCRT/Tabby/MobaXterm 目录导入、Net CLI 设备直发与 AI 网络运维工具、设备日志着色、UI 一期（状态栏 + 紧凑密度，opt-in）、netops 快捷运维/网络工具箱/TFTP/切换守护、串口自动波特率全部在位\n- **上游 console 直发与 fork Net CLI 并存**（0.4.44 起架构延续）：上游 console 路径服务普通 telnet/serial 会话，fork Net CLI 平台层服务显式选择「网络 CLI」的主机\n- **串口自动波特率适配上游新签名**：`serial.Start(ctx, ...)` / `newSession(port, path, notify)` 的接口变更已适配，fork 的 `StartAuto`/`startAutoWith` 保留\n- 设备日志着色延续眼睛开关总闸 + preset 逐条开关 + fork 设备规则包\n- 更新只查 fork 自己的发布（GitHub + jsDelivr），永不读上游 CNB 镜像\n- i18n 目录按「上游为底 + fork 键按最终结构体归属」重建\n\n## 验证\n\n- 128 个 fork 提交 rebase 到上游主线；界面框架（viva）对齐上游 CI pin `7b4de413`（线性后代），携带四段版本号补丁\n- `go build`/`go vet`/`gofmt` 干净；i18n、highlight、logcolor、update 包测试全过\n- 全量测试失败项以纯上游 `312b146c` worktree 同命令对照判归环境性，无 fork 回归\n\n## 已知限制\n\n- 迈普（MyPower）支持仍依据厂商手册推导，未在真机验证\n- 三段号旧版本（0.3.1~0.3.4）收不到自动更新，需手动装一次四段版\n- 本版仅发布 Windows 与 Linux（amd64）\n\n\u003e 0.4.51.x 可应用内自动更新到本版。内网环境请开启「设置 → 安全 → 内网模式」。\n",
+  "files": [
+    {
+      "name": "motty-0.4.58.1-windows-amd64-setup.exe",
+      "size": 17080686,
+      "sha256": "287674d3c3448bdef7d0a5983dbe605bca43d8f0eefe8f1f3efc67f657f08514",
+      "signature": "dW50cnVzdGVkIGNvbW1lbnQ6IHNpZ25hdHVyZSBmcm9tIHRoZSBNb3R0eSByZWxlYXNlIGtleQpSVVFxdjZ3K1hPZzk2b08rTnVzb2laU1BTM0VpbmxrWmxnczgvVnVpWTFVWFRxVFdBbGpVWk9GWk1jM1Zvc1k4L2w5WCsxazRzUmxoS2gxcERkOGFnVzc1Wmt2czN2ekYwZ289CnRydXN0ZWQgY29tbWVudDogdGltZXN0YW1wOjE3OTYzNjI0NTMJZmlsZTptb3R0eS0wLjQuNTguMS13aW5kb3dzLWFtZDY0LXNldHVwLmV4ZQl2ZXJzaW9uOjAuNC41OC4xClNzOUhaNXA2Q0xoZUdsenZNWmcxZElsdm0zZGVmc1NWZGFXZEgrMUlNenBhNXdRclhqNjhVc0xURU5tRU5rbzhWaHR1Y2xCSnU2dnRCeGExNTNaL0JRPT0K"
+    },
+    {
+      "name": "motty-0.4.58.1-windows-amd64.zip",
+      "size": 23789067,
+      "sha256": "ce80f5a81caddb2a54fdf9a21b586dee3c20d5b05a51cdd17a38a0d2808595a2",
+      "signature": "dW50cnVzdGVkIGNvbW1lbnQ6IHNpZ25hdHVyZSBmcm9tIHRoZSBNb3R0eSByZWxlYXNlIGtleQpSVVFxdjZ3K1hPZzk2dUFPaUl4NFMxYnZjUjhjM0FES29kWjhzYWdaMjdGRkdqMndsYk5JMGVKeHl4SzI4WGNxWmlKZnp3K2RSYWxLdXhXd1NZVHRraUtpTmZtUlk1MGYzZ0E9CnRydXN0ZWQgY29tbWVudDogdGltZXN0YW1wOjE3OTYzNjI0NTMJZmlsZTptb3R0eS0wLjQuNTguMS13aW5kb3dzLWFtZDY0LnppcAl2ZXJzaW9uOjAuNC41OC4xCjRGRkFMRmVrZDdkK01reUtIY1g5KzJqNTk0RUVDc0NUM0FwUWFkczMvS2pYam1iVHpXdnRCbUNNVXNPcUVoQ1hjSStSUm5UK3FVTUdLNGlla1czV0JRPT0K"
+    },
+    {
+      "name": "motty-0.4.58.1-linux-amd64.tar.gz",
+      "size": 22877024,
+      "sha256": "c7c2b3fb919b9b32a98861012e215132e49c373d518ea7caed96d664b0fa3760",
+      "signature": "dW50cnVzdGVkIGNvbW1lbnQ6IHNpZ25hdHVyZSBmcm9tIHRoZSBNb3R0eSByZWxlYXNlIGtleQpSVVFxdjZ3K1hPZzk2Z040Q2RoeEMzQjZibU5FMEZJWVNZZGFpK0VpdDYwSnRob3Q2RFB4L1NHaWNidWZ2ZVJWYW90MjhHUUNyam1MWTB0RTN5bEV3c3BMb2tWSVBveWxZUUE9CnRydXN0ZWQgY29tbWVudDogdGltZXN0YW1wOjE3OTYzNjI0NTMJZmlsZTptb3R0eS0wLjQuNTguMS1saW51eC1hbWQ2NC50YXIuZ3oJdmVyc2lvbjowLjQuNTguMQpwZk5sOUVLMG1MNmtBQVdPa05PeWRFRllLQ0xrUmhJYXUvaHpFcVozaytmbEVBcHFaRUhHaUttelRrYm9KKzRIcVlPb0wxUFg5S05sc2ZVTitXNUhCdz09Cg=="
+    }
+  ]
+}
