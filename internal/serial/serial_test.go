@@ -491,7 +491,7 @@ func TestStartAutoHonorsCancellation(t *testing.T) {
 	_, err := startAutoWith(ctx, Config{
 		Device:   "COM5",
 		Settings: Settings{Baud: AutoBaud, DataBits: 8, StopBits: 1},
-	}, func(string, Settings) (io.ReadWriteCloser, error) {
+	}, func(string, Settings) (device, error) {
 		t.Fatal("openPort called after cancel")
 		return nil, nil
 	}, []int32{115200, 9600}, defaultProbeTimings)
