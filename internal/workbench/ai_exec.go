@@ -330,24 +330,10 @@ func beginShellExec(t *terminal, args tools.TerminalExecArgs) (*aiExec, []byte, 
 	if kind == shellkind.Console {
 		collector = consoleTap{tap}
 	}
-	t.exec = &aiExec{
+	return &aiExec{
 		t: t, tap: collector, done: make(chan gate.ExecResult, 1),
 		consolePrompt: consolePrompt, consoleRow: line,
-	}
-	if kind != shellkind.Console && t.integrated && !t.execPromptReady() {
-		t.exec.pending = append([]byte(nil), wrapped...)
-		t.exec.pendingDue = t.recordingNow() + aiPromptWait
-		state.armPendingExecCheck(t)
-		time.AfterFunc(aiPromptWait, func() {
-			state.aiPost(func(state *State) { state.failExpiredPendingExec(t) })
-		})
-		return t.exec, nil
-	}
-	if !state.sendExec(t, wrapped) {
-		t.exec = nil
-		return nil, errExecRefuse
-	}
-	return t.exec, nil
+	}, wrapped, nil
 }
 
 // execPromptReady reports whether the assistant may type its command now. The

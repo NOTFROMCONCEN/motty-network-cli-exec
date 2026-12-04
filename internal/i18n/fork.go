@@ -107,23 +107,23 @@ type ForkMessages struct {
 	TFTPCopiedCommand   string
 
 	// Standalone File Server window (Xshell/Xftp style).
-	FileServerWindowTitle     string
-	FileServerToolbarHint     string
-	FileServerOpenFolder      string
-	FileServerRefreshFiles    string
-	FileServerFilesTitle      string
-	FileServerFilesEmpty      string
-	FileServerCopyURL         string
-	FileServerCopyCmd         string
-	FileServerCopiedItemFmt   string
-	FileServerLogTitle        string
-	FileServerLogEmpty        string
-	FileServerLogClear        string
-	FileServerBgRunningHint   string
-	FileServerColName         string
-	FileServerColSize         string
-	FileServerColModified     string
-	FileServerColAction       string
+	FileServerWindowTitle   string
+	FileServerToolbarHint   string
+	FileServerOpenFolder    string
+	FileServerRefreshFiles  string
+	FileServerFilesTitle    string
+	FileServerFilesEmpty    string
+	FileServerCopyURL       string
+	FileServerCopyCmd       string
+	FileServerCopiedItemFmt string
+	FileServerLogTitle      string
+	FileServerLogEmpty      string
+	FileServerLogClear      string
+	FileServerBgRunningHint string
+	FileServerColName       string
+	FileServerColSize       string
+	FileServerColModified   string
+	FileServerColAction     string
 }
 
 var englishFork = ForkMessages{
