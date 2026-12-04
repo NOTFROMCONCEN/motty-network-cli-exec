@@ -333,6 +333,43 @@ func (session *Session) wake() {
 	}
 }
 
+// Line returns the active serial line settings the session opened with.
+func (session *Session) Line() Settings {
+	session.mu.Lock()
+	defer session.mu.Unlock()
+	return session.line
+}
+
+// AutoMatched reports whether StartAuto identified the baud rate from device
+// output rather than falling back to the default rate.
+func (session *Session) AutoMatched() bool {
+	session.mu.Lock()
+	defer session.mu.Unlock()
+	return session.autoMatched
+}
+
+func (session *Session) setLine(line Settings, matched bool) {
+	session.mu.Lock()
+	session.line = line
+	session.autoMatched = matched
+	session.mu.Unlock()
+}
+
+func (session *Session) attach(notify func(), line Settings, matched bool, replay []byte) {
+	session.mu.Lock()
+	session.notify = notify
+	session.line = line
+	session.autoMatched = matched
+	if len(replay) > 0 {
+		session.data = append(replay, session.data...)
+	}
+	hasData := len(session.data) > 0
+	session.mu.Unlock()
+	if hasData {
+		session.wake()
+	}
+}
+
 // WatchOutput hands output wakes to fn until it is called with nil. fn may run
 // on the reader goroutine and must not block. Bytes already waiting are
 // reported before it returns.

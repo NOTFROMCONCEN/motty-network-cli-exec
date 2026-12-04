@@ -106,6 +106,8 @@ type Messages struct {
 	HostTags HostTagMessages
 	// History holds the command history's texts; see history.go.
 	History HistoryMessages
+	// HTTPFile holds the HTTP file-server page's texts; see http_file.go.
+	HTTPFile HTTPFileMessages
 	// SessionLogs holds the local session-log page's texts; see session_logs.go.
 	SessionLogs SessionLogsMessages
 	// Completion holds the command completion's texts; see completion.go.
@@ -118,6 +120,9 @@ type Messages struct {
 	// About holds the About page's texts; see about.go.
 	About AboutMessages
 
+	// Fork holds this fork's own additions' texts; see fork.go. New fork
+	// strings belong there, so upstream files stay free of them.
+	Fork ForkMessages
 	// Window and sections.
 
 	// Navigation.
@@ -1574,6 +1579,37 @@ type Messages struct {
 	ConnExportedFmt            string
 	ConnExportFailedFmt        string
 	ConnChangedShort           string
+	BatchAddTitle                               string
+	SettingsAppearanceFollowTerminalDescription string
+	SettingsTabDoubleClickDescription           string
+	SettingsJumpHostNone                        string
+	SettingsTextSizeDescription                 string
+	BatchAddSubmit                              string
+	SettingsJumpMode                            string
+	SettingsIntranetMode                        string
+
+	// Window and sections.
+	BatchAddEmpty string
+
+	// OpenSSH config import.
+	SettingsTerminalFontSizeDescription    string
+	SettingsConnectionKeepAliveDescription string
+	SettingsTabOrientationDescription      string
+	NavHTTPFile                            string
+	SettingsJumpHostRow                    string
+	BatchAddListField                      string
+	BatchAddMenu                           string // the import menu's item and the group menu's
+	SettingsIntranetModeDescription        string
+	BatchAddPlaceholder                    string // the form a list line may take
+	LabelHighlightingOn                    string
+	BatchAddDescription                    string
+	SettingsJumpModeDescription            string
+	BatchAddSummaryFmt                     string // hosts, duplicates
+	SettingsJumpHostDescription            string
+	BatchAddLineErrorFmt                   string // line number, the line
+	LabelHighlightingOff                   string
+	// Completion holds the command completion's texts; see completion.go.
+	SettingsTabNumbersDescription string
 }
 
 // English catalog.
@@ -1591,6 +1627,8 @@ func For(language Language) Messages {
 		messages.ProxyProfiles = chineseProxyProfiles
 		messages.HostTags = chineseHostTags
 		messages.History = chineseHistory
+		messages.Fork = chineseFork
+		messages.HTTPFile = chineseHTTPFile
 		messages.Completion = chineseCompletion
 		messages.SSHSync = chineseSSHSync
 		messages.Desktop, messages.WSL = chineseDesktop, chineseWSL
@@ -1606,6 +1644,8 @@ func For(language Language) Messages {
 		messages.ProxyProfiles = traditionalProxyProfiles
 		messages.HostTags = traditionalHostTags
 		messages.History = traditionalHistory
+		messages.Fork = traditionalFork
+		messages.HTTPFile = traditionalHTTPFile
 		messages.Completion = traditionalCompletion
 		messages.SSHSync = traditionalSSHSync
 		messages.Desktop, messages.WSL = traditionalDesktop, traditionalWSL
@@ -1621,6 +1661,8 @@ func For(language Language) Messages {
 		messages.ProxyProfiles = englishProxyProfiles
 		messages.HostTags = englishHostTags
 		messages.History = englishHistory
+		messages.Fork = englishFork
+		messages.HTTPFile = englishHTTPFile
 		messages.Completion = englishCompletion
 		messages.SSHSync = englishSSHSync
 		messages.Desktop, messages.WSL = englishDesktop, englishWSL

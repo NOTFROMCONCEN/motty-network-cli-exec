@@ -436,9 +436,7 @@ type ToolsMessages struct {
 	SearchEmptyFmt    string
 
 	// Importing sessions from other clients.
-	ImportSessions string
-	// Importing hosts through an AI agent: the menu row and dialog title, the
-	// one explanation, the three actions and the two ways the clipboard can fail.
+	ImportSessions               string
 	ImportAgent                  string
 	ImportAgentBody              string
 	ImportAgentCopy              string
@@ -512,6 +510,8 @@ type ToolsMessages struct {
 	BroadcastStop             string
 	BroadcastScopeAll         string
 	BroadcastScopeTab         string
+	BroadcastGo               string
+	BroadcastEnd              string
 	BroadcastTip              string
 	BroadcastAllStart         string
 	StatusBroadcastAllOnFmt   string
