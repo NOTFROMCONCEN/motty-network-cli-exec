@@ -407,7 +407,7 @@ func TestStartAutoProbesBaudAndReplaysPrompt(t *testing.T) {
 		activeWait:  80 * time.Millisecond,
 		settleWait:  10 * time.Millisecond,
 	}
-	openPort := func(_ string, settings Settings) (io.ReadWriteCloser, error) {
+	openPort := func(_ string, settings Settings) (device, error) {
 		opened = append(opened, settings.Baud)
 		fp := newFakePort()
 		sp := &probeScriptPort{fakePort: fp}
@@ -460,7 +460,7 @@ func TestStartAutoFallsBackWhenSilent(t *testing.T) {
 		activeWait:  20 * time.Millisecond,
 		settleWait:  5 * time.Millisecond,
 	}
-	openPort := func(_ string, settings Settings) (io.ReadWriteCloser, error) {
+	openPort := func(_ string, settings Settings) (device, error) {
 		opened = append(opened, settings.Baud)
 		return newFakePort(), nil
 	}
