@@ -68,11 +68,12 @@ func tabOrientationFromString(value string) tabOrientation {
 	return tabsHorizontal
 }
 
+var horizontalTabWidthDefault = int(barTabMax)
+
 const (
-	horizontalTabWidthDefault = int(barTabMax)
-	horizontalTabWidthMin     = 100
-	horizontalTabWidthMax     = 500
-	horizontalTabWidthStep    = 10
+	horizontalTabWidthMin  = 100
+	horizontalTabWidthMax  = 500
+	horizontalTabWidthStep = 10
 )
 
 func normalizeHorizontalTabWidth(value int) int {

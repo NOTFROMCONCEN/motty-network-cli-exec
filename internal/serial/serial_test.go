@@ -338,7 +338,7 @@ func TestStartRefusesSettingsThatCannotWork(t *testing.T) {
 	if _, err := Start(context.Background(), Config{Device: "x", Settings: Settings{Baud: 1}}); err == nil {
 		t.Fatal("a 1 baud line was accepted")
 	}
-	if _, err := Start(Config{Device: "x", Settings: Settings{Baud: AutoBaud, DataBits: 8, StopBits: 1}}); err == nil {
+	if _, err := Start(context.Background(), Config{Device: "x", Settings: Settings{Baud: AutoBaud, DataBits: 8, StopBits: 1}}); err == nil {
 		t.Fatal("Start accepted AutoBaud without probing")
 	}
 }
