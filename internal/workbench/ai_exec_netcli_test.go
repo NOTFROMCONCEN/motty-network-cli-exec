@@ -39,7 +39,13 @@ func seedPrompt(t *testing.T, state *State, shell *fakeShell, prompt string) {
 func awaitExec(t *testing.T, state *State, exec *aiExec, timeout time.Duration) gate.ExecResult {
 	t.Helper()
 	delivered := make(chan gate.ExecResult, 1)
-	go func() { delivered <- state.aiExecWait(exec, timeout, nil) }()
+	go func() {
+		result, err := state.aiExecWait(exec, timeout, nil)
+		if err != nil {
+			result = gate.ExecResult{}
+		}
+		delivered <- result
+	}()
 	var result gate.ExecResult
 	got := false
 	pumpUntil(t, state, "the command wait to return", func() bool {

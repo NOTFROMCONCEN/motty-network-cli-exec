@@ -6,7 +6,9 @@ const hostTypeSelectWidth = 124
 
 // When even icon-only toolbar actions would crowd out the search input, the
 // protocol selector gets its own row below them.
-const hostTypeSeparateRowWidth = 2*hostsBodyMargin + 140 + hostTypeSelectWidth + 4*toolbarIconButton + 5*10
+// fork: a variable so the density choice can shift the threshold with the
+// margins it tightens.
+var hostTypeSeparateRowWidth = 2*hostsBodyMargin + 140 + hostTypeSelectWidth + 4*toolbarIconButton + 5*10
 
 var hostTypeFilters = append([]hostConnectionType{connectionAll}, hostConnectionChoices[:]...)
 
