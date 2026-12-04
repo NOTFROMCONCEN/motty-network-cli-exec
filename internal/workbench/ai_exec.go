@@ -265,6 +265,18 @@ func (state *State) beginExec(args tools.TerminalExecArgs) (*aiExec, error) {
 	if line != 0 {
 		t.aiRows[line] = struct{}{}
 	}
+	// Upstream's pending-exec check: if the shell has not settled on a
+	// clean prompt, hold the command until it does (or the wait expires).
+	// The netcli path has its own prompt detection and skips this.
+	if exec.cli == nil && t.integrated && !t.execPromptReady() {
+		t.exec.pending = append([]byte(nil), send...)
+		t.exec.pendingDue = t.recordingNow() + aiPromptWait
+		state.armPendingExecCheck(t)
+		time.AfterFunc(aiPromptWait, func() {
+			state.aiPost(func(state *State) { state.failExpiredPendingExec(t) })
+		})
+		return t.exec, nil
+	}
 	// A CLI command is typed as the device expects it and the terminal shows
 	// exactly that, so it goes into the session's recording like a user's own
 	// input; the shell wrapper never does.
