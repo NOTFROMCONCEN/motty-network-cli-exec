@@ -2878,6 +2878,19 @@ func (state *State) terminalEnter(source *Session, event gfx.KeyEvent) gfx.Event
 	if source.term.transferHoldsInput {
 		return result
 	}
+	// fork: a broadcast Enter is checked by the cutover guard before any pane
+	// receives it (cutover_guard.go). This entry is upstream's own path for a
+	// plain Enter, past terminalKey's general key path where the guard sat.
+	if !event.Release && state.broadcasting(source.ID) {
+		wire, win32 := source.term.encodeTerminalKey(event)
+		logical := wire
+		if win32 {
+			logical = term.Win32LogicalKey(event)
+		}
+		if len(wire) > 0 && state.interceptBroadcastEnter(source, wire, logical, win32) {
+			return gfx.EventResult{Handled: true, Repaint: true}
+		}
+	}
 	send := func(target *Session) bool {
 		t := target.term
 		wire, win32 := t.encodeTerminalKey(event)
