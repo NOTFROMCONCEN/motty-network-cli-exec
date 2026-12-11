@@ -386,6 +386,8 @@ func (state *State) eachSettingsEntry(add func(settingsEntry)) {
 	row(settingsSecurity, m.SessionLogs.SettingsStorageRow, m.SessionLogs.SettingsStorageDescription)
 	row(settingsSecurity, m.SessionLogs.ClearUnfavorited, m.SessionLogs.ClearUnfavoritedPrompt)
 	row(settingsSecurity, m.SessionLogs.ClearAll, m.SessionLogs.ClearAllPrompt)
+	// fork: the intranet mode's row on the Security page (settings_about.go).
+	row(settingsSecurity, m.SettingsIntranetMode, m.SettingsIntranetModeDescription)
 	row(settingsSecurity, m.SettingsVault, m.SettingsVaultEmpty)
 
 	row(settingsBackup, tools.BackupExportRow, tools.BackupExportDescription)
@@ -452,6 +454,8 @@ func (state *State) eachSettingsEntry(add func(settingsEntry)) {
 	row(settingsAbout, about.Build, facts.buildText(about))
 	row(settingsAbout, about.Runtime, facts.runtime)
 	group(settingsAbout, about.InfoTitle, about.CopyRow, "")
+	// fork: the About page's first group also carries the fork notice.
+	group(settingsAbout, about.InfoTitle, about.ForkNotice, "")
 	group(settingsAbout, about.UpdateTitle, about.UpdateTitle, "")
 	row(settingsAbout, tools.GeneralUpdateSource, tools.GeneralUpdateSourceDescription)
 	row(settingsAbout, tools.GeneralUpdateStartup, tools.GeneralUpdateStartupDescription)
