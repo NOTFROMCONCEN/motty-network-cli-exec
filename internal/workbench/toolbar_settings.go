@@ -37,7 +37,6 @@ var toolbarCatalog = [3][]toolbarSpec{
 		{"theme", hitTheme, iconMoon}, {"github", hitGitHub, iconGitHub},
 		{"app-navigation", hitAppNavigation, iconPanelsTopLeft}, {"settings", hitWindowSettings, iconSettings},
 		{"log-coloring", hitLogColoring, iconEye},
-		{"theme", hitTheme, iconMoon}, {"github", hitGitHub, iconGitHub}, {"settings", hitWindowSettings, iconSettings},
 	},
 	toolbarTerminal: {
 		// Latency is a status readout, not an action: it shares the Settings >
