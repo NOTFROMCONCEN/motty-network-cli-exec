@@ -34,9 +34,10 @@ var toolbarCatalog = [3][]toolbarSpec{
 		{"hosts", hitHostsPanel, iconDirectoryTree}, {"assistant", hitAIToggle, iconBot},
 		{"local-terminal", hitWindowLocalTerminal, iconTerminal}, {"terminal-only", hitTerminalOnlyToggle, iconSquareTerminal},
 		{"commands", hitCommandPalette, iconSearch},
+		// fork: the log-coloring switch sits beside the theme button.
+		{"log-coloring", hitLogColoring, iconEye},
 		{"theme", hitTheme, iconMoon}, {"github", hitGitHub, iconGitHub},
 		{"app-navigation", hitAppNavigation, iconPanelsTopLeft}, {"settings", hitWindowSettings, iconSettings},
-		{"log-coloring", hitLogColoring, iconEye},
 	},
 	toolbarTerminal: {
 		// Latency is a status readout, not an action: it shares the Settings >
