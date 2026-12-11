@@ -64,6 +64,7 @@ func TestHTTPFileStartServesTheFolderAndStopClosesIt(t *testing.T) {
 	state.httpFile.root = root
 	state.httpFile.port = freeWorkbenchPort(t)
 	state.httpFileEntered()
+	httpFilePaintFields(state)
 
 	state.Click(hitHTTPFileStart)
 	if !state.httpFileRunning() {
@@ -134,6 +135,7 @@ func TestHTTPFileSwitchesApplyToTheRunningServer(t *testing.T) {
 	state.httpFile.port = freeWorkbenchPort(t)
 	state.httpFile.allowUpload = false
 	state.httpFileEntered()
+	httpFilePaintFields(state)
 	state.Click(hitHTTPFileStart)
 	if !state.httpFileRunning() {
 		t.Fatalf("the server did not start: %q", state.httpFile.notice)
@@ -195,6 +197,8 @@ func TestHTTPFileChoicesSurviveARestart(t *testing.T) {
 func TestHTTPFileCloseStopsTheListener(t *testing.T) {
 	state := httpFileTestState(t)
 	state.httpFile.port = freeWorkbenchPort(t)
+	state.httpFileEntered()
+	httpFilePaintFields(state)
 	state.Click(hitHTTPFileStart)
 	if !state.httpFileRunning() {
 		t.Fatalf("the server did not start: %q", state.httpFile.notice)
@@ -209,6 +213,9 @@ func TestHTTPFileCloseStopsTheListener(t *testing.T) {
 // workspace, where a press would land on nothing.
 func TestHTTPFilePageStaysInsideANarrowWindow(t *testing.T) {
 	state := httpFileTestState(t)
+	state.httpFile.port = freeWorkbenchPort(t)
+	state.httpFileEntered()
+	httpFilePaintFields(state)
 	state.Click(hitHTTPFileStart)
 	if !state.httpFileRunning() {
 		t.Fatalf("the server did not start: %q", state.httpFile.notice)
@@ -237,6 +244,14 @@ func TestHTTPFilePortEnterStarts(t *testing.T) {
 	if !state.httpFileRunning() {
 		t.Fatalf("Enter did not start the server: %q", state.httpFile.notice)
 	}
+}
+
+// httpFilePaintFields fills the page's fields from the stored choices, as the
+// paint a window runs before any press does. A start reads the port field, so
+// a test that sets the stored port and presses at once would otherwise start
+// an empty field, which reads as the default port — taken or not.
+func httpFilePaintFields(state *State) {
+	state.Paint(&gfx.Canvas{}, gfx.Size{Width: 1400, Height: 900})
 }
 
 // freeWorkbenchPort asks the OS for a port nothing listens on, for a test that
