@@ -244,6 +244,9 @@ func TestHighlightRulesReorderByTheirHandles(t *testing.T) {
 func TestPromptPresetIsListedWithANameAndCanBeToggled(t *testing.T) {
 	_, options := newWorld(t)
 	state := newTestState(t, options)
+	// The fork ships the eye off; these assertions are about the rules, so
+	// the switch is turned on first.
+	state.setHighlighting(true)
 	for _, preset := range highlight.Presets() {
 		if state.presetName(preset.ID) == "" {
 			t.Errorf("preset %q has no localized name", preset.ID)
