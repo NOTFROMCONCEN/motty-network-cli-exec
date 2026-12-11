@@ -1,4 +1,4 @@
-#Requires -Version 7
+﻿#Requires -Version 7
 <#
 .SYNOPSIS
     Builds, signs and optionally publishes this fork's Windows release.
@@ -43,7 +43,7 @@ param(
     # v0.3.1-netcli-build.4-arknights. The counter is the version's own last
     # number, so the two move together. Both stay until upstream publishes its
     # next version, when the base moves and a new codename may take over.
-    [string]$Base = "0.4.58",
+    [string]$Base = "0.4.73",
     [string]$Codename = "Genshin",
     [string]$NotesPath = "",
     [string]$KeyPath = "",
