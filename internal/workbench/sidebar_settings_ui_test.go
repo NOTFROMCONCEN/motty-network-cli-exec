@@ -229,7 +229,9 @@ func TestSidebarOrderCleansASavedOrder(t *testing.T) {
 	for _, item := range state.navPages() {
 		got = append(got, item.page)
 	}
-	want := []navPage{navPageNotes, navPageHosts, navPageSnippets, navPageWorkspaces, navPageMonitor, navPageSessionLogs, navPageKeychain, navPageProxies, navPageForwards, navPageKnownHosts}
+	// The fork's sidebar carries the file server page between workspaces and
+	// the monitor (sidebar_pages.go); unnamed, it follows in the table's order.
+	want := []navPage{navPageNotes, navPageHosts, navPageSnippets, navPageWorkspaces, navPageHTTPFile, navPageMonitor, navPageSessionLogs, navPageKeychain, navPageProxies, navPageForwards, navPageKnownHosts}
 	if !slices.Equal(got, want) {
 		t.Fatalf("cleaned order %v, want %v", got, want)
 	}

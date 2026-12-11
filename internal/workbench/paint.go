@@ -177,7 +177,7 @@ func (state *State) paintsHostsPage() bool {
 	}
 	switch state.activeSection {
 	case sectionWorkspaces, sectionDashboard, sectionKeys, sectionForwards, sectionProxies,
-		sectionSettings, sectionKnownHosts, sectionNotes, sectionSnippets, sectionSessionLogs, sectionDebug:
+		sectionSettings, sectionKnownHosts, sectionNotes, sectionSnippets, sectionSessionLogs, sectionDebug, sectionHTTPFile:
 		return false
 	}
 	return true
@@ -368,7 +368,9 @@ func (state *State) Paint(canvas *gfx.Canvas, size gfx.Size) {
 	workspaceSlot := chrome.workspaceSlot
 	state.paintWindowBarParts(canvas, geometry.area)
 	state.paintWindowBarScrollbar(canvas)
-	if !fullPage && chrome.lockup != (ui.Box{}) {
+	// fork: the intranet mode hides the logo: the slot is not declared either,
+	// so a stale place from the frame before must not be painted into.
+	if !fullPage && !state.intranetMode && chrome.lockup != (ui.Box{}) {
 		state.paintLockup(canvas, chrome.lockup.Rect())
 	}
 
@@ -379,6 +381,8 @@ func (state *State) Paint(canvas *gfx.Canvas, size gfx.Size) {
 		// the rail first so they can remain above it and nothing is clipped.
 		state.paintAIPanel(canvas, size)
 		state.paintCommandsDrawer(canvas)
+		// fork: the status bar keeps the strip under the drawer (status_bar.go).
+		state.paintStatusBar(canvas, size)
 	} else if fileManager {
 		state.paintSFTPTab(canvas, state.fileManagerPixelBounds(size))
 		state.paintAIPanel(canvas, size)
@@ -420,6 +424,8 @@ func (state *State) Paint(canvas *gfx.Canvas, size gfx.Size) {
 	state.requestLoginCommandFrames(canvas)
 	state.requestInjectionFrames(canvas)
 	state.requestIdleKeepAliveFrames(canvas)
+	// fork: a platform detection still running asks for the next frame.
+	state.requestPlatformDetectFrames(canvas)
 	state.paintLocalProxyFocus(canvas)
 	state.transfers.recordHoverPointer(canvas)
 	// Last, so a tooltip is never covered by what it describes.
@@ -1883,20 +1889,15 @@ func (state *State) declareNavigation() {
 	m := state.messages
 	ui.Column().Width(navigationWidth).Shrink(0).Children(func() {
 		// The logo with the name beside it, painted into this slot after
-		// layout. The intranet mode hides it; a gap keeps the first entry off
-		// the window's edge, and a short window drops it: this sidebar has one
-		// more entry than upstream's, and the entries below must stay on
-		// screen. The gap must not be a Spacer: a Spacer grows, and this
-		// column's trailing one already takes what the entries leave, so two
-		// of them would push the entries to the middle.
-		logoGap := float32(20)
-		if state.chrome.shellHeight < 640 {
-			logoGap = 0
-		}
+		// layout. The intranet mode hides it: the slot is not declared, and a
+		// gap keeps the first entry off the window's edge. The gap must not be
+		// a Spacer where the entries are: this column's trailing Spacer already
+		// takes what the entries leave, so two of them would push the entries
+		// to the middle.
 		if state.intranetMode {
 			ui.Spacer().Height(12)
 		} else if !state.appNavigationPagesHidden() {
-			state.chrome.lockup = ui.Slot().Size(lockupWidth, lockupHeight).MarginSides(15, 0, logoGap, 0).Self(ui.Center)
+			state.chrome.lockup = ui.Slot().Size(lockupWidth, lockupHeight).MarginSides(15, 0, 20, 0).Self(ui.Center)
 		}
 		if !state.verticalTabsInRail() {
 			state.declareNavigationPages()
@@ -2438,6 +2439,7 @@ func (state *State) declareImportMenu(anchor ui.Box) {
 			id    gfx.ID
 			label string
 		}{
+			{hitBatchAddPaste, m.BatchAddMenu},
 			{hitImportSessions, m.Tools.ImportSessions},
 			{hitImportHostCatalog, m.ImportCatalog},
 			{hitImportSSHConfig, m.SSHConfigImport},
@@ -3868,6 +3870,7 @@ func (state *State) declareDialogs() {
 		state.declareTerminalInputConfirm()
 	case modalPasteReview:
 		state.declarePasteReviewDialog()
+	// fork: the cutover guard's confirmation and the net toolbox's dialog.
 	case modalCutoverGuard:
 		state.declareCutoverGuardDialog()
 	case modalNetTools:
