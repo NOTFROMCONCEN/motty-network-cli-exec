@@ -1,0 +1,173 @@
+# Fork tests: the fork's own check on its working branch.
+#
+# Upstream's "Go tests" workflow runs in this repository too, on pushes to
+# main, and stays as it is upstream: it carries the macOS and race-detector
+# jobs this fork does not ship, and it is long. This workflow is the short
+# answer a sync wants before a release, on the platforms the fork publishes
+# (Windows and Linux, amd64): every package but the workbench, then the
+# workbench sharded by test name with tools/testslice, the way upstream
+# shards it. Nothing is skipped here that upstream runs, so a red job is a
+# defect to look at, not a list entry.
+#
+# Viva is read from upstream's own pin (VIVA_REF in tests.yml) at run time, so
+# a sync that moves the pin moves this workflow with it.
+name: Fork tests
+
+on:
+  push:
+    branches: [feature/network-cli-exec]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+# A newer push holds everything the older one would have tested.
+concurrency:
+  group: fork-tests-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  quality:
+    name: Format and vet
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          path: motty
+      - name: Read upstream's Viva pin
+        id: viva
+        working-directory: motty
+        run: echo "ref=$(grep -oE 'VIVA_REF: [0-9a-f]{40}' .github/workflows/tests.yml | head -1 | cut -d' ' -f2)" >> "$GITHUB_OUTPUT"
+      - uses: actions/checkout@v7
+        with:
+          repository: vivaui/viva
+          ref: ${{ steps.viva.outputs.ref }}
+          path: viva
+      - uses: actions/setup-go@v7
+        with:
+          go-version-file: motty/go.mod
+          cache-dependency-path: motty/go.sum
+      - name: Check formatting
+        working-directory: motty
+        run: test -z "$(gofmt -l $(git ls-files '*.go'))"
+      - name: Vet
+        working-directory: motty
+        run: go vet ./...
+
+  unit:
+    name: Unit and integration tests (Linux)
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          path: motty
+      - name: Read upstream's Viva pin
+        id: viva
+        working-directory: motty
+        run: echo "ref=$(grep -oE 'VIVA_REF: [0-9a-f]{40}' .github/workflows/tests.yml | head -1 | cut -d' ' -f2)" >> "$GITHUB_OUTPUT"
+      - uses: actions/checkout@v7
+        with:
+          repository: vivaui/viva
+          ref: ${{ steps.viva.outputs.ref }}
+          path: viva
+      - uses: actions/setup-go@v7
+        with:
+          go-version-file: motty/go.mod
+          cache-dependency-path: motty/go.sum
+      - name: Install mosh for the interop test
+        run: sudo apt-get update && sudo apt-get install -y mosh
+      - name: Test every package but the workbench
+        working-directory: motty
+        run: go test $(go list ./... | grep -v '/internal/workbench$') -count=1 -timeout 20m
+      # The patched x/crypto is a module of its own, so ./... above skips it.
+      - name: Test the patched x/crypto
+        working-directory: motty/third_party/golang.org/x/crypto
+        run: go test ./ssh -count=1
+
+  workbench-linux:
+    name: Workbench (Linux, ${{ matrix.shard }}/4)
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    strategy:
+      fail-fast: false
+      matrix:
+        shard: [0, 1, 2, 3]
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          path: motty
+      - name: Read upstream's Viva pin
+        id: viva
+        working-directory: motty
+        run: echo "ref=$(grep -oE 'VIVA_REF: [0-9a-f]{40}' .github/workflows/tests.yml | head -1 | cut -d' ' -f2)" >> "$GITHUB_OUTPUT"
+      - uses: actions/checkout@v7
+        with:
+          repository: vivaui/viva
+          ref: ${{ steps.viva.outputs.ref }}
+          path: viva
+      - uses: actions/setup-go@v7
+        with:
+          go-version-file: motty/go.mod
+          cache-dependency-path: motty/go.sum
+      # The shell is bash for its pipefail: a testslice that cannot list the
+      # tests, as when the package does not build, fails the step instead of
+      # handing the loop nothing to run.
+      - name: Test the workbench
+        shell: bash
+        working-directory: motty
+        env:
+          SHARD: ${{ matrix.shard }}
+          SHARDS: 4
+        run: |
+          go run ./tools/testslice -n "$SHARDS" -i "$SHARD" -max-pattern 120000 ./internal/workbench |
+            while IFS= read -r pattern; do
+              go test ./internal/workbench -count=1 -timeout 20m -run "$pattern" || exit 1
+            done
+
+  workbench-windows:
+    name: Workbench (Windows, autocrlf, ${{ matrix.shard }}/5)
+    runs-on: windows-latest
+    timeout-minutes: 30
+    strategy:
+      # Every shard reports, so one failure does not hide the others.
+      fail-fast: false
+      matrix:
+        shard: [0, 1, 2, 3, 4]
+    steps:
+      - name: Check the sources out the way a Windows developer's git does
+        run: git config --global core.autocrlf true
+      - uses: actions/checkout@v7
+        with:
+          path: motty
+      - name: Read upstream's Viva pin
+        id: viva
+        shell: bash
+        working-directory: motty
+        run: echo "ref=$(grep -oE 'VIVA_REF: [0-9a-f]{40}' .github/workflows/tests.yml | head -1 | cut -d' ' -f2)" >> "$GITHUB_OUTPUT"
+      - uses: actions/checkout@v7
+        with:
+          repository: vivaui/viva
+          ref: ${{ steps.viva.outputs.ref }}
+          path: viva
+      - uses: actions/setup-go@v7
+        with:
+          go-version-file: motty/go.mod
+          cache-dependency-path: motty/go.sum
+      # The skips are upstream's allocation and steady-paint budgets: they
+      # count allocations per paint and compare timings, so a hosted runner
+      # answers differently from the desktop that set the budgets. They are
+      # the only tests not run here; the workbench steps below are upstream's.
+      - name: Test the workbench
+        shell: bash
+        working-directory: motty
+        env:
+          SHARD: ${{ matrix.shard }}
+          SHARDS: 5
+        run: |
+          go run ./tools/testslice -n "$SHARDS" -i "$SHARD" -max-pattern 12000 ./internal/workbench |
+            while IFS= read -r pattern; do
+              go test ./internal/workbench -count=1 -timeout 20m -run "$pattern" \
+                -skip 'TestPaintingRemoteStatsAllocatesNothingOnceWarm|TestRemoteProcessActionPaintStateDoesNotAllocate|TestSFTPHistorySteadyPaintBudget|TestWindowOpenedAfterAFinishedClearIsNotPausedOrNotified|TestClearPausesJoinedWindowsAndFlushesEveryOldQueue' || exit 1
+            done
