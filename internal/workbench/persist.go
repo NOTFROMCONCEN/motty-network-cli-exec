@@ -708,6 +708,11 @@ func (state *State) snapshot() savedState {
 		TerminalOnly:               state.terminalOnly,
 		HideAppNavigation:          state.appNavigation.hide,
 		RDPFloatingHosts:           state.rdpFloatingHosts,
+		// fork: the jump mode's state mirrors into the catalog's defaultJump on
+		// every change (syncDefaultJump), but the fields themselves persist only
+		// here — restore() reads them back before mirroring into the catalog.
+		JumpMode:                   state.jumpMode,
+		JumpHost:                   state.jumpHost,
 		VerticalTabsAutoHide:       state.verticalTabs.autoHide,
 		VerticalTabsGrouping:       state.verticalTabs.grouping,
 		VerticalTabsWidth:          state.verticalTabs.width,
