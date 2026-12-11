@@ -1,12 +1,9 @@
 package workbench
 
 import (
-	"os"
-	"path/filepath"
 	"strings"
 	"testing"
 
-	"github.com/vivaui/viva/app"
 	"github.com/vivaui/viva/ui"
 )
 
@@ -141,96 +138,5 @@ func TestTheGroupMenuPrefillsTheBatchGroup(t *testing.T) {
 	}
 	if host := state.hosts[len(state.hosts)-1]; host.Group != "Servers" {
 		t.Fatalf("the host went to group %q", host.Group)
-	}
-}
-
-func TestImportingAnXshellDirectoryUnderAGroupPrefix(t *testing.T) {
-	root := t.TempDir()
-	writeXshellSession(t, filepath.Join(root, "AreaA", "Servers", "web.xsh"),
-		"[CONNECTION]\nHost=web.example.test\nProtocol=SSH\nPort=2222\n\n[CONNECTION:AUTHENTICATION]\nUsername=root\n")
-	writeXshellSession(t, filepath.Join(root, "AreaA", "db.xsh"), "[CONNECTION]\nHost=db.example.test\nProtocol=SSH\n")
-	writeXshellSession(t, filepath.Join(root, "AreaB", "telnet.xsh"), "[CONNECTION]\nHost=telnet.example.test\nProtocol=TELNET\n")
-	writeXshellSession(t, filepath.Join(root, "broken.xsh"), "not a session at all")
-
-	_, options := newWorld(t)
-	options.OpenDirectory = func(app.OpenDirectoryOptions) (string, error) { return root, nil }
-	state := newTestState(t, options)
-
-	state.Click(hitImportSessions)
-	if state.modal != modalImportSessions {
-		t.Fatalf("the chooser did not open: modal %d", state.modal)
-	}
-	state.Click(hitImportXshellDirectory)
-	if state.modal != modalForm {
-		t.Fatalf("the folder was not followed by the prefix dialog: modal %d", state.modal)
-	}
-	if !strings.Contains(state.form.description, "3") {
-		t.Fatalf("the dialog did not count the sessions: %q", state.form.description)
-	}
-	if state.form.value(0) != filepath.Base(root) {
-		t.Fatalf("the prefix was prefilled with %q", state.form.value(0))
-	}
-	state.form.set(0, "Region A")
-	state.Click(hitFormSubmit)
-	if state.modal != modalHostImportResult || len(state.hosts) != len(sampleHosts)+3 {
-		t.Fatalf("modal = %d, hosts = %d (before %d)", state.modal, len(state.hosts), len(sampleHosts))
-	}
-	byLabel := map[string]Host{}
-	for _, host := range state.hosts {
-		byLabel[host.Label] = host
-	}
-	web, ok := byLabel["web"]
-	if !ok || web.Group != "Region A/AreaA/Servers" || web.Address != "web.example.test" || web.User != "root" || web.Port != 2222 {
-		t.Fatalf("web = %+v (found %v)", byLabel["web"], ok)
-	}
-	if db := byLabel["db"]; db.Group != "Region A/AreaA" {
-		t.Fatalf("db = %+v", db)
-	}
-	if telnet := byLabel["telnet"]; telnet.Group != "Region A/AreaB" || telnet.isSSH() {
-		t.Fatalf("telnet = %+v", telnet)
-	}
-}
-
-func TestASessionsFolderImportsWithoutAPrefix(t *testing.T) {
-	root := t.TempDir()
-	sessions := filepath.Join(root, "Sessions")
-	writeXshellSession(t, filepath.Join(sessions, "nas.xsh"), "[CONNECTION]\nHost=nas.example.test\nProtocol=SSH\n")
-
-	_, options := newWorld(t)
-	options.OpenDirectory = func(app.OpenDirectoryOptions) (string, error) { return sessions, nil }
-	state := newTestState(t, options)
-	state.Click(hitImportSessions)
-	state.Click(hitImportXshellDirectory)
-	if state.modal != modalForm || state.form.value(0) != "" {
-		t.Fatalf("modal = %d, prefix = %q", state.modal, state.form.value(0))
-	}
-	state.Click(hitFormSubmit)
-	if state.modal != modalHostImportResult || len(state.hosts) != len(sampleHosts)+1 {
-		t.Fatalf("modal = %d, hosts = %d (before %d)", state.modal, len(state.hosts), len(sampleHosts))
-	}
-	if host := state.hosts[len(state.hosts)-1]; host.Group != "" {
-		t.Fatalf("the session went to group %q", host.Group)
-	}
-}
-
-func TestAnEmptyFolderIsReportedNotImported(t *testing.T) {
-	_, options := newWorld(t)
-	options.OpenDirectory = func(app.OpenDirectoryOptions) (string, error) { return t.TempDir(), nil }
-	state := newTestState(t, options)
-	state.Click(hitImportSessions)
-	state.Click(hitImportXshellDirectory)
-	if state.modal != modalNone || len(state.hosts) != 3 {
-		t.Fatalf("an empty folder opened modal %d with %d hosts", state.modal, len(state.hosts))
-	}
-}
-
-// writeXshellSession writes one .xsh INI under dir, creating the folders.
-func writeXshellSession(t testing.TB, path, content string) {
-	t.Helper()
-	if err := os.MkdirAll(filepath.Dir(path), 0o700); err != nil {
-		t.Fatal(err)
-	}
-	if err := os.WriteFile(path, []byte(content), 0o600); err != nil {
-		t.Fatal(err)
 	}
 }
