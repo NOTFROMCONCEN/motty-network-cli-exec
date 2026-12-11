@@ -23,8 +23,6 @@ import (
 // build cannot be pointed anywhere else by configuration or an environment
 // variable: the update request carries no host, input line, directory or key.
 const (
-	RepositoryOwner = "carapace-sh"
-	RepositoryName  = "carapace-bin"
 
 	// FileName is the installed snapshot's name inside the data directory.
 	FileName = "catalog.bin"
