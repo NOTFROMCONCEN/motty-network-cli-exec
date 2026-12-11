@@ -492,7 +492,9 @@ const tooltipGap = float32(10)
 // Window-bar metrics. The bar leaves what the platform keeps of the strip's two
 // ends (the canvas's TitlebarInsets: macOS's traffic lights, or the buttons Viva draws on
 // Windows and Linux) and starts barMargin inside what is left.
-const (
+// fork: variables so the interface-density choice (density.go) can tighten the
+// window bar; the values are upstream's own.
+var (
 	barButtonSize = float32(28) // the square hit area of a window-bar button
 	barMargin     = float32(12)
 	barTabHeight  = float32(28)
@@ -501,9 +503,12 @@ const (
 	// bar, and the strip above it must still switch tabs when the pointer is thrown
 	// against the window's top edge (Fitts's law), as in Chrome and Edge.
 	barTabReach = (TitlebarHeight - barTabHeight) / 2
-	barGap      = float32(4)
 	barTabMin   = float32(96)
 	barTabMax   = float32(170)
+)
+
+const (
+	barGap = float32(4)
 )
 
 // tabGlideMotion is how a horizontal tab slides to the place its neighbours'
@@ -3446,6 +3451,14 @@ func (state *State) paintHostGroupTreeRow(canvas *gfx.Canvas, row, content gfx.R
 	state.paintIconButton(canvas, hitHostGroupMore.At(groupIndex), iconEllipsis, button, state.messages.HostGroupActions.Actions, false, iconButtonQuiet, pal.workspace)
 }
 
+// fork: variables so the interface-density choice (density.go) can tighten the
+// host rows; the values are upstream's own.
+var (
+	hostGroupRowHeight  = float32(34)
+	hostRowHeight       = float32(48)
+	hostHeaderRowHeight = float32(28)
+)
+
 const (
 	hostConnectionLight = float32(7)
 	// A list row's avatar and its two lines of text: the name above, the
@@ -3461,7 +3474,6 @@ const (
 	// over the list starts at the same distance so the two line up.
 	hostCheckLead = 10
 
-	hostHeaderRowHeight = 28
 	hostHeaderRowGap    = 12
 )
 

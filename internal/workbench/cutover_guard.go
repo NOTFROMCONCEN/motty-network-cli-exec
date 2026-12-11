@@ -267,7 +267,7 @@ func (state *State) broadcastTargetCount(source uint32) int {
 		connected, _ := state.broadcastAllStatus()
 		return connected
 	}
-	status := state.workspaceConnectionState(state.broadcast)
+	status := state.workspaceConnectionState(state.deck.ActiveWorkspace())
 	return status.Connected
 }
 
