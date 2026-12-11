@@ -729,6 +729,9 @@ func (remote *chmodRefusingRemote) Chmod(string, os.FileMode) error {
 }
 
 func TestUploadCompletesWhenServerRefusesPermissionChange(t *testing.T) {
+	if runtime.GOOS == "windows" {
+		t.Skip("Windows does not carry Unix permission bits on local files")
+	}
 	refusing := &chmodRefusingRemote{}
 	worker, root := newProtocolWorkerOn(t, nil, func(base remote) Remote {
 		refusing.remote = base

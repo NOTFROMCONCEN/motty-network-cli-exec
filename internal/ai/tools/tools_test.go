@@ -54,12 +54,15 @@ func jsonNames(t *testing.T, v any) []string {
 func TestSchemasMatchArgs(t *testing.T) {
 	args := map[string]any{
 		NameListSessions: ListSessionsArgs{}, NameListHosts: ListHostsArgs{}, NameTerminalRead: TerminalReadArgs{}, NameTerminalExec: TerminalExecArgs{}, NameTerminalSend: TerminalSendArgs{}, NameTerminalStart: TerminalStartArgs{}, NameTerminalPoll: TerminalPollArgs{}, NameTerminalStop: TerminalStopArgs{}, NameToolOutputRead: ToolOutputReadArgs{}, NameTerminalExecMany: TerminalExecManyArgs{},
+		NameDeviceFacts: DeviceFactsArgs{}, NameInterfaceStatus: InterfaceStatusArgs{}, NameConfigDiff: ConfigDiffArgs{}, NameGroupRun: GroupRunArgs{},
 		NameSFTPList: SFTPListArgs{}, NameSFTPRead: SFTPReadArgs{}, NameSFTPWrite: SFTPWriteArgs{}, NameSFTPRemove: SFTPRemoveArgs{},
 		NameRZSZUpload: RZSZUploadArgs{}, NameRZSZDownload: RZSZDownloadArgs{}, NameRZSZStatus: RZSZStatusArgs{},
 		NameDesktopScreenshot: DesktopScreenshotArgs{}, NameDesktopAct: DesktopActArgs{},
 	}
 	required := map[string][]string{
-		NameTerminalExec: {"command"}, NameTerminalStart: {"command"}, NameTerminalPoll: {"job_id"}, NameTerminalStop: {"job_id"}, NameToolOutputRead: {"offset", "output_id"}, NameTerminalExecMany: {"command", "sessions"}, NameSFTPList: {"path"}, NameSFTPRead: {"path"},
+		NameTerminalExec: {"command"}, NameTerminalStart: {"command"}, NameTerminalPoll: {"job_id"}, NameTerminalStop: {"job_id"}, NameToolOutputRead: {"offset", "output_id"}, NameTerminalExecMany: {"command", "sessions"},
+		NameConfigDiff: {"after", "before"}, NameGroupRun: {"targets"},
+		NameSFTPList: {"path"}, NameSFTPRead: {"path"},
 		NameSFTPWrite: {"content", "path"}, NameSFTPRemove: {"path"},
 		NameRZSZUpload: {"local_path"}, NameRZSZDownload: {"local_dir", "remote_path"},
 		NameDesktopAct: {"actions"},
@@ -304,10 +307,10 @@ func TestHeadlessCatalogDropsTheScreenAndStopsPromisingATerminal(t *testing.T) {
 func TestHeadlessFullAccessAddsFileChangesWithoutInventingATerminal(t *testing.T) {
 	full := Headless(HeadlessOptions{Commands: true, WriteFiles: true})
 	// Dropped from the window catalog: terminal_read, terminal_send,
-	// tool_output_read, the three rz/sz tools and the two desktop tools. The job
-	// tools stay: they run on exec channels of their own. Three host metadata
-	// tools and the two host status tools are added.
-	if len(full) != len(All())-8+3+2 {
+	// tool_output_read, the three rz/sz tools, the two desktop tools, and the
+	// four fork network tools. The job tools stay: they run on exec channels of
+	// their own. Three host metadata tools and the two host status tools are added.
+	if len(full) != len(All())-8-4+3+2 {
 		t.Fatal("full access did not expose every tool that works without a terminal")
 	}
 	var writes int

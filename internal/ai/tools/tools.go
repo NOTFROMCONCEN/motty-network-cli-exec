@@ -417,7 +417,7 @@ func Headless(options HeadlessOptions) []Spec {
 	for _, spec := range specs {
 		switch {
 		case spec.Name == NameTerminalRead, spec.Name == NameToolOutputRead, spec.Name == NameTerminalSend, IsDesktopTool(spec.Name), isJobTool(spec.Name) && !options.Commands, isRZSZ(spec.Name),
-			spec.Name == NameDeviceFacts, spec.Name == NameInterfaceStatus, spec.Name == NameGroupRun,
+			spec.Name == NameDeviceFacts, spec.Name == NameInterfaceStatus, spec.Name == NameConfigDiff, spec.Name == NameGroupRun,
 			spec.Kind == Write && !options.WriteFiles, spec.Kind == Exec && !options.Commands:
 			continue
 		}
