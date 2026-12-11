@@ -847,7 +847,6 @@ func (state *State) snapshot() savedState {
 		saved.LocalProxyPort = int(state.localProxyPort)
 	}
 	state.saveWindowPlacement(&saved)
-	saved.HighlightOff = state.highlighting.off
 	// The file server's choices are written whenever they differ from a fresh
 	// window's, so a user who never opened the page keeps the file clean.
 	if state.httpFile.root != defaultHTTPFileRoot() || state.httpFile.root == "" {

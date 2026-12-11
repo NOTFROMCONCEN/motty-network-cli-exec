@@ -89,6 +89,7 @@ func (state *State) typedWin32Key(session *Session, input, logical []byte, typin
 	}
 	if typing && len(logical) > 0 && !userInterrupts(logical) {
 		state.completionFlushPendingCycle(session)
+	}
 	if typing {
 		noteTypedLine(session.term, logical, false)
 	}

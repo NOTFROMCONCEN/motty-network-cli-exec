@@ -133,7 +133,6 @@ type Host struct {
 	// Transfer is the file protocol of the host's file panel.
 	Transfer                        transferMode
 	SFTPLocalStart, SFTPRemoteStart string
-	Transfer                        transferMode
 	// ExecMode pins how AI-run commands are executed in this host's terminals:
 	// "shell" keeps the POSIX capture wrapper, "network_cli" sends one raw
 	// command line to a network device CLI. Empty follows the transport's

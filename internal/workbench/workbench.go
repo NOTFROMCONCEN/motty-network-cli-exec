@@ -835,7 +835,6 @@ type State struct {
 	hostImportResult  hostImportResult
 	sessionImport     sessionImportPreview
 	mobaEncoding      mobaEncodingPrompt
-	xshellDirectory   xshellDirectoryImport
 	knownHosts        knownHostsView
 	// selectedWorkspaceTemplateID is the template the library will apply next.
 	// It is view state only and is not persisted.

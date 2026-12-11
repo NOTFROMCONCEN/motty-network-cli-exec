@@ -2839,12 +2839,6 @@ func (state *State) terminalKey(session *Session, event gfx.KeyEvent) gfx.EventR
 		if win32Key {
 			logical = term.Win32LogicalKey(event)
 		}
-		var predictionChanged bool
-		if len(logical) == 1 && (logical[0] == '\t' || logical[0] == '\r' || logical[0] == '\n') {
-			predictionChanged = t.prediction.seal()
-		} else {
-			predictionChanged = t.prediction.reset()
-		}
 		if state.interceptBroadcastEnter(session, bytes, logical, win32Key) {
 			return gfx.EventResult{Handled: true, Repaint: true}
 		}
