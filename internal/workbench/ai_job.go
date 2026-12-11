@@ -116,8 +116,6 @@ func (state *State) startJob(owner string, args tools.TerminalExecArgs, calls co
 	}
 	job := &aiJob{
 		id: base64.RawURLEncoding.EncodeToString(random[:]), owner: owner, calls: calls, session: args.Session,
-		t: exec.t, exec: exec, tap: exec.tap, state: gate.JobRunning,
-		id: base64.RawURLEncoding.EncodeToString(random[:]), owner: owner, session: args.Session,
 		t: exec.t, exec: exec, tap: captureTap(exec.tap), state: gate.JobRunning,
 	}
 	exec.job = job
