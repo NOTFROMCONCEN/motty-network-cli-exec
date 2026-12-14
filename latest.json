@@ -1,0 +1,26 @@
+{
+  "version": "0.4.77.1",
+  "tag": "v0.4.77-netcli-build.1-genshin",
+  "source": "https://github.com/NOTFROMCONCEN/motty-network-cli-exec/releases/tag/v0.4.77-netcli-build.1-genshin",
+  "notes": "基于上游 t8y2/motty **v0.4.77 主线**（rebase 至 `0663829e`：v0.4.74~v0.4.77 四个版本 tag 全量并入，含上游当日 viva pin 自纠与 sftp 闸门修复，共 88 个上游提交）的 Genshin 系列版本（0.4.77.1）。基线变更，构建号重置为 1。\n\n本版是全量同步发版：fork 独有功能（跳板模式、内网模式、HTTP/TFTP 文件服务、Net CLI 设备直发、AI 网络运维工具与网络工具箱、设备日志着色、状态栏/紧凑密度、快捷运维/切换守护、串口自动波特率）全部平滑延续。\n\n## 来自上游 v0.4.74 ~ v0.4.77（精选）\n\n- **AI 与 MCP**：提供方模型管理重构（本地/手工模型与远端校验分离）、侧栏关闭时的浮动审批卡、新增 Infistar 赞助提供方；MCP 可管理授权主机与终端、支持重连与关闭桌面 SSH 会话\n- **终端与补全**：\n  - 按键预测模型重写：编辑/光标移动本地预测、Tab/Enter 封口猜测，预测随接受按键生效\n  - Kitty 图形查询同步应答并宣告 Sixel 支持；备用屏幕缩放保留主光标\n  - 查找导航记录搜索历史、UTF-8 文本段搜索不再截断；清理行后隐藏侧栏标尺\n  - Tab 选中的多行快捷命令可正确执行；补全列表展示快捷命令图标；保留字面 `~` 路径\n  - 密码提示识别覆盖本地化非限定提示；命令在途时才做密钥提示探测（性能）\n- **SFTP / 文件**：\n  - 文件列表新增框选（含行间空白起步）；本地文件双击动作可配置\n  - 位置配置并入文件夹收藏；远端符号链接可另名保存；ADB 目录符号链接解析\n  - 传输卡片显示实时速度；暂停传输让出并发预算；目录刷新保留保存状态\n- **Workbench**：\n  - 文档窗口并入主窗口标签页；主机详情展示与终端侧栏开关\n  - 统一横向 Tab 宽度选项；快捷命令分组配色（弹框与工具栏同步）\n  - 片段选择器共享目录树、分组着色与片段图标、未分组命令进选择器根\n  - SSH config 别名逐条导入为主机；主机菜单可直接复制已存密码\n  - 会话管理器滚轮/焦点不再穿透桌面；工作区分割保持在终端标签内\n  - 自定义高亮规则可导出，并支持按名导入 JSON 规则；转发监听地址可一键在浏览器打开\n  - 跳板路由中心过滤改环绕 chips 布局；重连退避跨短命重连保留\n  - Test connection 使用共享密码凭据；TOTP 复选框方形化、离开密码模式清理 TOTP\n- **RDP / 协议 / 远程统计**：FastIndex/FastGlyph 补紧凑不透明矩形、非美式键盘按键按字符发送、内联变长字形单元；远程统计检测 Jetson 与 Mali GPU、Windows 采样器支持跨 SSH shell；YMODEM 读头容忍 NUL 填充\n- **框架（Viva v0.7.0）**：对齐上游 release 基准（main tip `2ea69403`）——按钮变体词汇对齐 gpui、声明上下文隐式化、Linux AltGr 三级字符输入修复、macOS 覆盖窗口绘制修复\n\n## fork 侧延续与适配\n\n- 跳板模式、内网模式、HTTP/TFTP 文件服务、批量粘贴主机、Xshell/SecureCRT/Tabby/MobaXterm 目录导入、Net CLI 设备直发与 AI 网络运维工具、设备日志着色、状态栏、紧凑密度、快捷运维/网络工具箱/切换守护、串口自动波特率全部在位\n- **Viva 词汇迁移适配**：fork 独有文件全部迁到隐式声明上下文与 Default/Danger 按钮变体；内容窗口改走 `desktop.Configure` + `options.Post`\n- **批量粘贴主机去重语义修复**：一次粘贴内及与已存主机之间仍按「地址/用户/端口」连接级去重（上游改为按标签去重后，本轮恢复 fork 契约）\n- **内网模式持久化补全**：开关状态现在随状态文件保存，重启后恢复\n- 更新检查只查 fork 自身发布（GitHub + jsDelivr），永不继承上游镜像源\n- 文案基线按同步裁决重拍：三语各 1477 条、0 diffs，fork 润色文案完整\n\n## 验证\n\n- 147 个 fork 提交两轮 rebase 到上游主线（第二轮对上游当日修复零冲突追平）；viva 携带四段版本号补丁\n- `go build ./...` 全绿；i18n 守卫、completion、广播/守护/跳板/状态栏/导入/持久化/预测等 18 个特性族定向套件 0 失败\n- 本轮 3 个同步回归已修复并随版：批量粘贴连接级去重、内网模式持久化、AI 行为测试断言对齐产品默认（Net CLI 超时 60s）\n- 发版前全量判决（forkcheck --full）通过，清单外无新增失败\n\n## 已知限制\n\n- 迈普（MyPower）支持仍依据厂商手册推导，未在真机验证\n- 三段号旧版本（0.3.1~0.3.4）收不到自动更新，需手动装一次四段版\n- 本版仅发布 Windows 与 Linux（amd64）\n\n\u003e 0.4.58.x 及以后可应用内自动更新到本版。内网环境请开启「设置 → 安全 → 内网模式」。\n",
+  "files": [
+    {
+      "name": "motty-0.4.77.1-windows-amd64-setup.exe",
+      "size": 18097935,
+      "sha256": "7330290de8bc9d030bd44b2ec93e975e5b2a37325be9804e1d7ea6cf9136a2b8",
+      "signature": "dW50cnVzdGVkIGNvbW1lbnQ6IHNpZ25hdHVyZSBmcm9tIHRoZSBNb3R0eSByZWxlYXNlIGtleQpSVVFxdjZ3K1hPZzk2cmVXUTF4ckRIWnl0Q0Y3NTc0c0hsZC9ZUUtiTzRjVDNuN3o5M0hrYktHczlQNlRqajcwQURVT2c1V0dVRWk3aFJaYW50bVB5SzZPV0Q3ODM1Y0p4dzg9CnRydXN0ZWQgY29tbWVudDogdGltZXN0YW1wOjE3OTcyMzA2MDQJZmlsZTptb3R0eS0wLjQuNzcuMS13aW5kb3dzLWFtZDY0LXNldHVwLmV4ZQl2ZXJzaW9uOjAuNC43Ny4xCmdjTDZ5d1V3dUFiVnVna3MrSzBRam9aLzZNUWFFeE1acXBrQjZGU0FuK0RjUC9OUjJZOXA5RWs3K0dHWis0RUpMSExtL3F5L2V2L0dhbDB3TnZYMENBPT0K"
+    },
+    {
+      "name": "motty-0.4.77.1-windows-amd64.zip",
+      "size": 24724840,
+      "sha256": "4590a53006e342d8003c8e53ed4d9cfd95d73d506a8b7658abed073707b15fed",
+      "signature": "dW50cnVzdGVkIGNvbW1lbnQ6IHNpZ25hdHVyZSBmcm9tIHRoZSBNb3R0eSByZWxlYXNlIGtleQpSVVFxdjZ3K1hPZzk2b0RhSnZkN3RQOEZvcGJ4NGZ5WGZ4UzFkaG15eUYzTFVDc09KaXZqM0lRVnpaWVZhaFJ6RnEwWVhXcTE1RlhPbTIyUUxTZ2lHZ2h3T045ZkFaV3lxQWc9CnRydXN0ZWQgY29tbWVudDogdGltZXN0YW1wOjE3OTcyMzA2MDQJZmlsZTptb3R0eS0wLjQuNzcuMS13aW5kb3dzLWFtZDY0LnppcAl2ZXJzaW9uOjAuNC43Ny4xCmRyODRRZ2hvSlJrcGpCNGd0bDZteWxuNGdCR3B1UmhDL1VQQ1gxejBrZ1JkeXJWZWNJUHVZZ3hXN2JuY0dmdDNmUHBRQTYxaExrTEtjQVZqVFNyN0J3PT0K"
+    },
+    {
+      "name": "motty-0.4.77.1-linux-amd64.tar.gz",
+      "size": 24509893,
+      "sha256": "60f44a8530f4f07ebdd7ec33ed1a889b8221478b1ea1cbd30467bdea5a9ed535",
+      "signature": "dW50cnVzdGVkIGNvbW1lbnQ6IHNpZ25hdHVyZSBmcm9tIHRoZSBNb3R0eSByZWxlYXNlIGtleQpSVVFxdjZ3K1hPZzk2cUNpazNId2ZDRjJ5ODF2THh6NngzckJ0czk4eE9EeVNPVEdGbkVlcnV2TXorSGcrOXMyMEhKYmlTQlhDVWpDbGhrMEpHVUFtTUFpSmoxYWF3UGJIZ2s9CnRydXN0ZWQgY29tbWVudDogdGltZXN0YW1wOjE3OTcyMzA2MDQJZmlsZTptb3R0eS0wLjQuNzcuMS1saW51eC1hbWQ2NC50YXIuZ3oJdmVyc2lvbjowLjQuNzcuMQpVR2ZZNUNjaVg4ei9ZWEZ2QTBRSW9uUGovanhYY2t6TGNSb2NPUjFSa0tWVVFyT2EvOXh4THZsczBuVUxKQ0Y0RDlTNUxaVjJsOTZIa3pRZlJPZ2ZBZz09Cg=="
+    }
+  ]
+}
