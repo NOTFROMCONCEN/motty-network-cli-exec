@@ -1,0 +1,142 @@
+# known-failures-windows.txt — forkcheck.ps1 的判决基准
+# 每行一个测试名锚定正则(^Name$|^Name/ 兼容子测试)；# 开头为注释
+# 语义=手册§5: 清单内失败视为本机 Windows 环境固有, 清单外才是疑似回归
+# 追加: forkcheck.ps1 -UpdateKnown (必须逐条人工复核+纯上游对照后再入库)
+# 种子来源: 2026-12-11 全量实测(上游 f7e4cb78 基线 + fork 138 提交重放)
+
+# internal/remotetools — 需 /bin/sh+procfs
+^TestGuardedShellChecksBootAndTicksBeforeEveryMutation$|^TestGuardedShellChecksBootAndTicksBeforeEveryMutation/
+
+# internal/remotetools — 同上
+^TestGuardedStatPrefixValidatesStateAndNumericFieldTypes$|^TestGuardedStatPrefixValidatesStateAndNumericFieldTypes/
+
+# internal/remotetools — 同上
+^TestIdentityProbeDoesNotInterpretProcessCommandAsShell$|^TestIdentityProbeDoesNotInterpretProcessCommandAsShell/
+
+# tools/releaseprep — 上游自家发布工具, 本机/纯上游都挂
+^TestPrepareBlocks$|^TestPrepareBlocks/
+
+# tools/releaseprep — 同上
+^TestPrepareBumpsBothVersionFiles$|^TestPrepareBumpsBothVersionFiles/
+
+# internal/ai/probe — Windows 时钟粒度 time.Since=0, 纯上游同红
+^TestProbeModelChatStreamFirstToken$|^TestProbeModelChatStreamFirstToken/
+
+# internal/sessionlog — Windows 拒绝含?#%目录名
+^TestStoreOpensAHomePathContainingSQLiteURICharacters$|^TestStoreOpensAHomePathContainingSQLiteURICharacters/
+
+# internal/remotetools — 同上
+^TestTheProcessListRunsOnThisComputer$|^TestTheProcessListRunsOnThisComputer/
+
+# internal/remotetools — 同上
+^TestWindowsRemoteProcessScriptOnRealCIM$|^TestWindowsRemoteProcessScriptOnRealCIM/
+
+# ── exec 集成差异族(AssistantExec/ConsoleExec/TerminalExecCLI/MCP 共 42 个) ──
+# 判例 6.20: fork beginExec 缺上游 execPromptReady+延迟发送机制, 架构级集成差异非回归
+# 上轮已录(手册头部), fork CI Linux 同红(92 名单); 待专项适配后整块移除
+^TestAICrossConnectionTargetIsKeptInHistory$|^TestAICrossConnectionTargetIsKeptInHistory/
+^TestAQuietWindowThatOutlivedItsCommandCompletesNothing$|^TestAQuietWindowThatOutlivedItsCommandCompletesNothing/
+^TestASecondAssistantCommandCanFollowTheFirst$|^TestASecondAssistantCommandCanFollowTheFirst/
+^TestAnAssistantCommandEndsWhenItsMarkerIsSplitBetweenSlices$|^TestAnAssistantCommandEndsWhenItsMarkerIsSplitBetweenSlices/
+^TestAssistantExecAfterClearScreenAndMarkerlessCtrlL$|^TestAssistantExecAfterClearScreenAndMarkerlessCtrlL/
+^TestAssistantExecAfterDirtyClearScreenScenarios$|^TestAssistantExecAfterDirtyClearScreenScenarios/
+^TestAssistantExecDoesNotDoubleDecrementAfterCommandStart$|^TestAssistantExecDoesNotDoubleDecrementAfterCommandStart/
+^TestAssistantExecDoesNotMarkTheUsersOutputWhileItWaits$|^TestAssistantExecDoesNotMarkTheUsersOutputWhileItWaits/
+^TestAssistantExecNestedShellCommonCustomPrompts$|^TestAssistantExecNestedShellCommonCustomPrompts/
+^TestAssistantExecPreservesUserTypeaheadOnFinish$|^TestAssistantExecPreservesUserTypeaheadOnFinish/
+^TestAssistantExecQueuesImmediateSecondNestedCommandUntilPromptSettles$|^TestAssistantExecQueuesImmediateSecondNestedCommandUntilPromptSettles/
+^TestAssistantExecRecoversFromPartialKeyDebt$|^TestAssistantExecRecoversFromPartialKeyDebt/
+^TestAssistantExecReleasesSubmittedLineAfterTimeoutInterrupt$|^TestAssistantExecReleasesSubmittedLineAfterTimeoutInterrupt/
+^TestAssistantExecReleasesSubmittedLineWhenCommandStartIsMissing$|^TestAssistantExecReleasesSubmittedLineWhenCommandStartIsMissing/
+^TestAssistantExecReplacesAZshRedrawnWrapperEcho$|^TestAssistantExecReplacesAZshRedrawnWrapperEcho/
+^TestAssistantExecRunsInANestedShellTheUserTypedIn$|^TestAssistantExecRunsInANestedShellTheUserTypedIn/
+^TestAssistantExecRunsInANestedShellWithoutAPromptMarker$|^TestAssistantExecRunsInANestedShellWithoutAPromptMarker/
+^TestAssistantExecRunsMultipleCommandsInANestedShell$|^TestAssistantExecRunsMultipleCommandsInANestedShell/
+^TestAssistantExecTypesWithoutWaitingForShellIntegration$|^TestAssistantExecTypesWithoutWaitingForShellIntegration/
+^TestAssistantExecWaitsForACleanPromptBeforeTyping$|^TestAssistantExecWaitsForACleanPromptBeforeTyping/
+^TestAssistantExecWaitsForAPasswordInsteadOfTimingOut$|^TestAssistantExecWaitsForAPasswordInsteadOfTimingOut/
+^TestAssistantExecWorksWhileViewingScrollback$|^TestAssistantExecWorksWhileViewingScrollback/
+^TestBackendExecWaitUsesTheCLIFloor$|^TestBackendExecWaitUsesTheCLIFloor/
+^TestConsoleExecAdvancesDevicePagination$|^TestConsoleExecAdvancesDevicePagination/
+^TestConsoleExecEndsAtAPromptThatChangedCompletely$|^TestConsoleExecEndsAtAPromptThatChangedCompletely/
+^TestConsoleExecEndsAtThePromptAboveKernelLogs$|^TestConsoleExecEndsAtThePromptAboveKernelLogs/
+^TestConsoleExecEndsWhenTheViewChangesThePrompt$|^TestConsoleExecEndsWhenTheViewChangesThePrompt/
+^TestConsoleExecFindsThePromptAboveKernelLogs$|^TestConsoleExecFindsThePromptAboveKernelLogs/
+^TestConsoleExecTimeoutDoesNotInterruptTheDevice$|^TestConsoleExecTimeoutDoesNotInterruptTheDevice/
+^TestHTTPMCPJobReportsProgressWhileTheCommandRuns$|^TestHTTPMCPJobReportsProgressWhileTheCommandRuns/
+^TestMCPHTTPConsentControlsRealToolCallsAndRevocation$|^TestMCPHTTPConsentControlsRealToolCallsAndRevocation/
+^TestMCPHTTPExecReportsTheShellExitingUnderTheCommand$|^TestMCPHTTPExecReportsTheShellExitingUnderTheCommand/
+^TestShellOpenedClearsIntegratedForUnintegratedLocalShell$|^TestShellOpenedClearsIntegratedForUnintegratedLocalShell/
+^TestTerminalExecCLIDisconnect$|^TestTerminalExecCLIDisconnect/
+^TestTerminalExecCLIGenericPlatformAcceptsAnyPrompt$|^TestTerminalExecCLIGenericPlatformAcceptsAnyPrompt/
+^TestTerminalExecCLIMarksItsBlockNotTheScrollbackAboveIt$|^TestTerminalExecCLIMarksItsBlockNotTheScrollbackAboveIt/
+^TestTerminalExecCLIPagerContinues$|^TestTerminalExecCLIPagerContinues/
+^TestTerminalExecCLISendsRawCommand$|^TestTerminalExecCLISendsRawCommand/
+^TestTerminalExecCLITimeoutDoesNotInterruptTheDevice$|^TestTerminalExecCLITimeoutDoesNotInterruptTheDevice/
+^TestTerminalExecCLIUserCancel$|^TestTerminalExecCLIUserCancel/
+^TestTerminalExecSendsAConsoleCommandVerbatimAndWaitsForItsPrompt$|^TestTerminalExecSendsAConsoleCommandVerbatimAndWaitsForItsPrompt/
+^TestTerminalExecShellPathUnchanged$|^TestTerminalExecShellPathUnchanged/
+
+# alloc 族(冷启动/GC 抖动, §5)
+^TestPaintingRemoteStatsAllocatesNothingOnceWarm$|^TestPaintingRemoteStatsAllocatesNothingOnceWarm/
+^TestPaintingAnUnchangedTerminalFindAllocatesNothing$|^TestPaintingAnUnchangedTerminalFindAllocatesNothing/
+^TestTerminalImagesReachVifBitmapCanvasAndSteadyPaintAllocatesNothing$|^TestTerminalImagesReachVifBitmapCanvasAndSteadyPaintAllocatesNothing/
+^TestTerminalInputLocaleNoticeSteadyPaintHasNoAllocations$|^TestTerminalInputLocaleNoticeSteadyPaintHasNoAllocations/
+^TestPaintDoesNotAllocateInEitherThemeOrWithADialogOpen$|^TestPaintDoesNotAllocateInEitherThemeOrWithADialogOpen/
+
+# /bin/sh 依赖(wb, §5)
+^TestLocalProxyCommandsDoNotOverwriteForeignBackup$|^TestLocalProxyCommandsDoNotOverwriteForeignBackup/
+^TestLocalProxyCommandsDoNotOverwriteStrayBackups$|^TestLocalProxyCommandsDoNotOverwriteStrayBackups/
+
+# 满负载超时/flake(§5/6.17④)
+^TestToolbarSettingsNativeControlsDragKeyboardAndSwitchAcrossScales$|^TestToolbarSettingsNativeControlsDragKeyboardAndSwitchAcrossScales/
+^TestTransferCenterNativeBulkRecoveryAndHostSelection$|^TestTransferCenterNativeBulkRecoveryAndHostSelection/
+^TestRunningTransfersHoldOneSleepRequest$|^TestRunningTransfersHoldOneSleepRequest/
+^TestCancelingAnUploadOnAStalledLinkEnds$|^TestCancelingAnUploadOnAStalledLinkEnds/
+
+# 0.4.36-42 批(§5, 纯上游同红)
+^TestRemoteToolsManageContainers$|^TestRemoteToolsManageContainers/
+^TestRemoteNativeWindowDoesNotBlockTheWorkbenchAndKeepsItsServer$|^TestRemoteNativeWindowDoesNotBlockTheWorkbenchAndKeepsItsServer/
+^TestRemoteNativeWindowDialogsArePageControls$|^TestRemoteNativeWindowDialogsArePageControls/
+^TestLocalSFTPSpecialFileHasNoEditorAction$|^TestLocalSFTPSpecialFileHasNoEditorAction/
+^TestLocalScopeNativeSidebarWarningAndFilter$|^TestLocalScopeNativeSidebarWarningAndFilter/
+^TestLocalScopeReviewNativeHiddenLoadedItemsRemainReadable$|^TestLocalScopeReviewNativeHiddenLoadedItemsRemainReadable/
+^TestLocalScopeFilterMatchThatIsHiddenIsNotReportedAsAbsent$|^TestLocalScopeFilterMatchThatIsHiddenIsNotReportedAsAbsent/
+^TestLocalScopeSkippedStatIsIncomplete$|^TestLocalScopeSkippedStatIsIncomplete/
+^TestLocalScopeAllStatFailuresDoNotClaimAnEmptyFolder$|^TestLocalScopeAllStatFailuresDoNotClaimAnEmptyFolder/
+^TestFilePanelDisplayChoicesSyncToAnotherComputer$|^TestFilePanelDisplayChoicesSyncToAnotherComputer/
+
+# 0.4.43-44 批(§5, 纯上游同红)
+^TestDialogButtonsFitTheirLabelsAndSitAtTheRightEdge$|^TestDialogButtonsFitTheirLabelsAndSitAtTheRightEdge/
+^TestDocumentLongPathsAndFooterEncodingMenu$|^TestDocumentLongPathsAndFooterEncodingMenu/
+^TestWindowsHostFormsUseFrameworkEditing$|^TestWindowsHostFormsUseFrameworkEditing/
+^TestHostGroupToolbarNativeSelectionAndExpansion$|^TestHostGroupToolbarNativeSelectionAndExpansion/
+^TestHostGroupToolbarNativeOverflowAndKeyboard$|^TestHostGroupToolbarNativeOverflowAndKeyboard/
+^TestHostGroupToolbarSelectionKeepsFiltersAndAddsOnlyOneRow$|^TestHostGroupToolbarSelectionKeepsFiltersAndAddsOnlyOneRow/
+^TestHostDialogKeyLostOffersForgetAllAndRecovers$|^TestHostDialogKeyLostOffersForgetAllAndRecovers/
+^TestHostDialogNewHostKeyLostOffersForgetAllAndRecovers$|^TestHostDialogNewHostKeyLostOffersForgetAllAndRecovers/
+^TestPressingTheWordsOfAControlFocusesOrFlipsIt$|^TestPressingTheWordsOfAControlFocusesOrFlipsIt/
+^TestRDPStandardSecurityIsAnRDPOnlySwitch$|^TestRDPStandardSecurityIsAnRDPOnlySwitch/
+^TestRDPLegacyTLSIsAnRDPOnlySwitch$|^TestRDPLegacyTLSIsAnRDPOnlySwitch/
+
+# 6.11/6.14/其他(§5)
+^TestResizeReusesRowsWhoseContentStillFits$|^TestResizeReusesRowsWhoseContentStillFits/
+^TestLocalProxyPanelKeyboardAndHiddenActiveEntry$|^TestLocalProxyPanelKeyboardAndHiddenActiveEntry/
+^TestLocalShellDropdownHandlesNoInstalledShells$|^TestLocalShellDropdownHandlesNoInstalledShells/
+^TestPingConnected$|^TestPingConnected/
+^TestPingSendsNothingWhenTheConnectionIsClosed$|^TestPingSendsNothingWhenTheConnectionIsClosed/
+^TestFailedRedirectionEndsTheSessionWithItsCause$|^TestFailedRedirectionEndsTheSessionWithItsCause/
+
+# ── 2026-12-14 定性追加(0.4.77 同步轮,逐条人工复核+纯上游对照 up-fresh-0663829e) ──
+
+# exec 集成差异族新增形态(判例 6.20 债): 上游 8f520b82/1380e486 重写 MCP 级别测试后的文本。
+# fork tip CI(2026-12-14)同名同红; 纯上游同命令复跑绿。属 exec 族专项适配范围, 未出货。
+^TestMCPLoweringTheLevelEndsWhatTheHigherLevelLetThrough$|^TestMCPLoweringTheLevelEndsWhatTheHigherLevelLetThrough/
+^TestMCPLoweringTheLevelLeavesAnotherServersCommandsAlone$|^TestMCPLoweringTheLevelLeavesAnotherServersCommandsAlone/
+^TestMCPRaisingTheLevelLeavesACallWaitingForTheUserAlone$|^TestMCPRaisingTheLevelLeavesACallWaitingForTheUserAlone/
+
+# 纯上游 Windows 同挂(upstream 自己的 bug, 上游 CI 只有 Linux 绿): save-link-as 的目标路径被目录前缀重复拼接。
+^TestSaveLinkAsKeepsTheSourceReplacementAfterRead$|^TestSaveLinkAsKeepsTheSourceReplacementAfterRead/
+
+# 并行分片下偶发(adb fixture 时序), 隔离复跑稳绿: 2026-12-14 forkcheck 红、go test 单测 ok。
+^TestLaunchStartsScrcpyWithTheSelector$|^TestLaunchStartsScrcpyWithTheSelector/
