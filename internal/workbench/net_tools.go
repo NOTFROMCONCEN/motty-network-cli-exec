@@ -119,7 +119,7 @@ func (state *State) netToolsRows() (rows []netToolRow, errText string) {
 	return rows, ""
 }
 
-func (state *State) declareNetToolsDialog(c ui.C) {
+func (state *State) declareNetToolsDialog() {
 	f, pal := state.messages.Fork, state.pal
 	view := &state.netTools
 	if !view.bound {
@@ -139,27 +139,27 @@ func (state *State) declareNetToolsDialog(c ui.C) {
 		}
 	}
 
-	viewport := dialogViewport(c)
+	viewport := dialogViewport()
 	width := min(float32(560), max(float32(360), viewport.Width-24))
 	resultRows := max(2, len(rows))
 	bodyHeight := float32(34 + 38 + 20 + resultRows*30 + 28)
-	height := dialogContentHeight(c.Canvas(), *c.Theme(), viewport, width, f.NetToolsDescription, bodyHeight)
+	height := dialogContentHeight(ui.Canvas(), *ui.PageTheme(), viewport, width, f.NetToolsDescription, bodyHeight)
 
-	dialog := ui.Dialog(c, ui.DialogSpec{
+	dialog := ui.Dialog(ui.DialogSpec{
 		Title: f.NetToolsTitle, Description: f.NetToolsDescription,
 		Width: width, Height: height, Layer: dialogLayer, Scope: dialogScope,
 		DismissID: hitNetToolsDismiss, CloseID: hitNetToolsClose, InitialFocusID: hitNetToolsInput,
 	})
 	dialog.Body(func() {
-		ui.Column(c).Fill().Gap(10).Children(func() {
-			ui.Row(c).Height(32).Gap(8).Items(ui.Center).Children(func() {
-				state.declareButtonSized(c, hitNetToolsTabSubnet, f.NetToolsSubnetTab, iconGlobe, view.tab == netToolsTabSubnet, false, true, toolbarFont, false).
+		ui.Column().Fill().Gap(10).Children(func() {
+			ui.Row().Height(32).Gap(8).Items(ui.Center).Children(func() {
+				state.declareButtonSized(hitNetToolsTabSubnet, f.NetToolsSubnetTab, iconGlobe, view.tab == netToolsTabSubnet, false, true, toolbarFont, false).
 					Height(30).Shrink(0)
-				state.declareButtonSized(c, hitNetToolsTabMAC, f.NetToolsMACTab, iconInfo, view.tab == netToolsTabMAC, false, true, toolbarFont, false).
+				state.declareButtonSized(hitNetToolsTabMAC, f.NetToolsMACTab, iconInfo, view.tab == netToolsTabMAC, false, true, toolbarFont, false).
 					Height(30).Shrink(0)
-				ui.Spacer(c).Grow(1)
+				ui.Spacer().Grow(1)
 				if view.notice != "" {
-					ui.Text(c, view.notice).FontSize(metrics.FontSizeS).Color(pal.accent).Ellipsis()
+					ui.Text(view.notice).FontSize(metrics.FontSizeS).Color(pal.accent).Ellipsis()
 				}
 			})
 
@@ -169,29 +169,29 @@ func (state *State) declareNetToolsDialog(c ui.C) {
 				label = f.NetToolsMACInput
 				placeholder = f.NetToolsMACHint
 			}
-			ui.Row(c).Height(36).Gap(8).Items(ui.Center).Children(func() {
-				ui.Text(c, label).FontSize(metrics.FontSizeS).Color(pal.muted).Width(84).Shrink(0)
-				ui.TextField(c, &view.inputField, label, placeholder, ui.WithID(hitNetToolsInput)).
+			ui.Row().Height(36).Gap(8).Items(ui.Center).Children(func() {
+				ui.Text(label).FontSize(metrics.FontSizeS).Color(pal.muted).Width(84).Shrink(0)
+				ui.TextField(&view.inputField, label, placeholder, ui.WithID(hitNetToolsInput)).
 					Height(36).Grow(1).Shrink(0).NavigationKeys()
 			})
 
 			switch {
 			case errText != "":
-				ui.Row(c).Height(28).PadSides(0, 10, 0, 10).Radius(radius.control).Background(withAlpha(pal.danger, 0.12)).Items(ui.Center).Children(func() {
-					ui.Text(c, errText).FontSize(metrics.FontSizeS).Color(pal.danger).Ellipsis()
+				ui.Row().Height(28).PadSides(0, 10, 0, 10).Radius(radius.control).Background(withAlpha(pal.danger, 0.12)).Items(ui.Center).Children(func() {
+					ui.Text(errText).FontSize(metrics.FontSizeS).Color(pal.danger).Ellipsis()
 				})
 			case len(rows) == 0:
-				ui.Row(c).Height(28).PadSides(0, 10, 0, 10).Radius(radius.control).Background(pal.surface).Items(ui.Center).Children(func() {
-					ui.Text(c, placeholder).FontSize(metrics.FontSizeS).Color(pal.faint).Ellipsis()
+				ui.Row().Height(28).PadSides(0, 10, 0, 10).Radius(radius.control).Background(pal.surface).Items(ui.Center).Children(func() {
+					ui.Text(placeholder).FontSize(metrics.FontSizeS).Color(pal.faint).Ellipsis()
 				})
 			default:
-				ui.Column(c).FillWidth().Gap(4).PadSides(8, 10, 8, 10).Radius(radius.control).Background(pal.surface).Children(func() {
+				ui.Column().FillWidth().Gap(4).PadSides(8, 10, 8, 10).Radius(radius.control).Background(pal.surface).Children(func() {
 					for i, row := range rows {
-						ui.Row(c).Height(26).Gap(8).Items(ui.Center).Children(func() {
-							ui.Text(c, row.label).FontSize(metrics.FontSizeS).Color(pal.muted).Width(104).Shrink(0).Ellipsis()
-							ui.Text(c, row.value).FontSize(metrics.FontSizeS).Weight(gfx.WeightMedium).Color(pal.text).
+						ui.Row().Height(26).Gap(8).Items(ui.Center).Children(func() {
+							ui.Text(row.label).FontSize(metrics.FontSizeS).Color(pal.muted).Width(104).Shrink(0).Ellipsis()
+							ui.Text(row.value).FontSize(metrics.FontSizeS).Weight(gfx.WeightMedium).Color(pal.text).
 								MonoFace(state.terminalFontFace).Grow(1).Ellipsis()
-							state.declareButtonSized(c, hitNetToolsCopy.At(i), f.NetToolsCopy, iconCopy, false, false, true, toolbarFont, true).
+							state.declareButtonSized(hitNetToolsCopy.At(i), f.NetToolsCopy, iconCopy, false, false, true, toolbarFont, true).
 								Size(28, 24).Shrink(0)
 						})
 					}
@@ -200,7 +200,7 @@ func (state *State) declareNetToolsDialog(c ui.C) {
 		})
 	})
 	dialog.Footer(func() {
-		state.dialogActionFooter(c,
+		state.dialogActionFooter(
 			components.ButtonAction{ID: hitNetToolsClose, Label: state.messages.LabelWindowClose, Variant: components.ButtonSecondary},
 		)
 	})

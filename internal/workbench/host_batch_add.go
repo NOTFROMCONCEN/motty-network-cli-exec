@@ -61,8 +61,8 @@ func (state *State) submitBatchHosts(form *formDialog) string {
 	}
 	builder := newHostImportBuilder(state, sshconfig.Result{})
 	for _, host := range hosts {
-		key := connectionKey(host.Address, host.User, host.Port)
-		if _, exists := builder.connections[key]; exists {
+		key := importedHostKeyOf(host.Label, host.Address, host.User, host.Port)
+		if _, exists := builder.imported[key]; exists {
 			builder.plan.duplicateHosts++
 			continue
 		}
@@ -71,7 +71,7 @@ func (state *State) submitBatchHosts(form *formDialog) string {
 		host.finish()
 		builder.plan.nextHostID++
 		builder.plan.hosts = append(builder.plan.hosts, host)
-		builder.connections[key] = host
+		builder.imported[key] = host
 	}
 	if err := state.stageSessionImport(builder.plan, true); err != nil {
 		return fmt.Sprintf(state.messages.Tools.ImportHostSaveFailedFmt, err)

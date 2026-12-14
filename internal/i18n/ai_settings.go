@@ -79,6 +79,8 @@ type AISettingsMessages struct {
 	CLIModelsUnsupported     string
 	CLIModelsFetchedFmt      string
 	CLIErrModels             string
+	CLIModelsCheck           string
+	CodexModelsRefresh       string
 	CodexModelsUnavailable   string
 
 	CLIAuthTitle            string

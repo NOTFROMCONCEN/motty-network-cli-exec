@@ -1589,44 +1589,6 @@ type Messages struct {
 
 	// The connection page shown until a shell speaks: one row per stage, each
 	// with a line saying what is happening in it now.
-	ConnStepConnect            string
-	ConnStepHostKey            string
-	ConnStepLogin              string
-	ConnStepShell              string
-	ConnDetailDialing          string
-	ConnDetailDialingViaFmt    string
-	ConnDetailWaitingForTab    string
-	ConnDetailJumpDialingFmt   string
-	ConnDetailJumpKeyFmt       string
-	ConnDetailJumpLoginFmt     string
-	ConnDetailJumpReadyFmt     string
-	ConnDetailServerFmt        string
-	ConnDetailKnownHost        string
-	ConnDetailKeyAskFmt        string
-	ConnDetailAgent            string
-	ConnDetailKeyPassphraseFmt string
-	ConnDetailPasswordAsk      string
-	ConnDetailMethodFmt        string
-	ConnDetailShellOpening     string
-	ConnDetailShellWaiting     string
-	ConnNeedsYou               string
-	ConnElapsedFmt             string
-	ConnShowLog                string
-	ConnShowProgress           string
-	ConnClose                  string
-	ConnRetry                  string
-	ConnLegacyTLS              string
-	ConnStandardSecurity       string
-	ConnStandardSecurityOnly   string
-	ConnCancelReconnect        string
-	ConnExportLog              string
-	ConnReconnectWaitingFmt    string
-	ConnReconnectTryingFmt     string
-	ConnReconnectStoppedFmt    string
-	ConnReconnectCanceled      string
-	ConnExportedFmt            string
-	ConnExportFailedFmt        string
-	ConnChangedShort           string
 	BatchAddTitle                               string
 	SettingsAppearanceFollowTerminalDescription string
 	SettingsTabDoubleClickDescription           string
