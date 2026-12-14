@@ -60,9 +60,17 @@ func (state *State) submitBatchHosts(form *formDialog) string {
 		return state.messages.BatchAddEmpty
 	}
 	builder := newHostImportBuilder(state, sshconfig.Result{})
+	// fork: a paste dedupes by connection, not by label — the same endpoint
+	// twice in one list (or already among the saved hosts) imports once.
+	connections := make(map[hostConnection]struct{}, len(state.hosts)+len(hosts))
+	for _, saved := range state.hosts {
+		if saved.isSSH() {
+			connections[connectionKey(saved.Address, saved.User, saved.Port)] = struct{}{}
+		}
+	}
 	for _, host := range hosts {
-		key := importedHostKeyOf(host.Label, host.Address, host.User, host.Port)
-		if _, exists := builder.imported[key]; exists {
+		key := connectionKey(host.Address, host.User, host.Port)
+		if _, exists := connections[key]; exists {
 			builder.plan.duplicateHosts++
 			continue
 		}
@@ -71,7 +79,7 @@ func (state *State) submitBatchHosts(form *formDialog) string {
 		host.finish()
 		builder.plan.nextHostID++
 		builder.plan.hosts = append(builder.plan.hosts, host)
-		builder.imported[key] = host
+		connections[key] = struct{}{}
 	}
 	if err := state.stageSessionImport(builder.plan, true); err != nil {
 		return fmt.Sprintf(state.messages.Tools.ImportHostSaveFailedFmt, err)

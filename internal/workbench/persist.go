@@ -774,6 +774,7 @@ func (state *State) snapshot() savedState {
 		TerminalLinkPlainClick:     state.terminalLinkPlainClick,
 		// fork: the fork-only surfaces' state.
 		StatusBarOn:                !state.statusBarHidden,
+		IntranetMode:               state.intranetMode,
 		CutoverGuardOff:            state.cutoverGuardOff,
 		CompactDensity:             compactDensity,
 		ToolbarRailFold:            state.toolbarRailFolded,
@@ -819,8 +820,8 @@ func (state *State) snapshot() savedState {
 		SFTPPinnedTab:              state.sftpPinnedTab,
 		SFTPDirectoryTree:          state.sftpDirectoryTree,
 		SFTPRenameOnClick:          state.sftpRenameOnClick,
+>>>>>>> 0ee75b3 (fix(workbench): repair three regressions the 0.4.77 sync surfaced)
 		// Stored negated so a state written before the choice was remembered
-		// keeps the server pane's default of showing dotfiles.
 		SFTPHiddenOff:              !state.sftpShowHidden,
 		SFTPLocalShowHidden:        state.sftpLocalShowHidden,
 		SFTPPanelWidth:             state.sftpPanelWidth,
