@@ -775,6 +775,7 @@ func (state *State) snapshot() savedState {
 		TerminalLinkPlainClick:     state.terminalLinkPlainClick,
 		// fork: the fork-only surfaces' state.
 		StatusBarOn:               !state.statusBarHidden,
+		IntranetMode:              state.intranetMode,
 		CutoverGuardOff:           state.cutoverGuardOff,
 		CompactDensity:            compactDensity,
 		ToolbarRailFold:           state.toolbarRailFolded,
