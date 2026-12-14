@@ -1418,7 +1418,10 @@ func TestSettingsPageScrollsToTheAssistantSection(t *testing.T) {
 	state.Paint(&canvas, size)
 	var visible bool
 	for _, text := range canvas.Texts() {
-		if text.Value == state.messages.AISettings.BehaviourTitle && text.Bounds.Y > 0 && text.Bounds.Y < size.Height {
+		// fork: the behaviour group also carries the Net CLI timeout row, so at
+		// full scroll its title sits just above the fold. The group is reachable
+		// when its title or its last row's label is on screen.
+		if (text.Value == state.messages.AISettings.BehaviourTitle || text.Value == state.messages.AISettings.CLITimeout) && text.Bounds.Y > 0 && text.Bounds.Y < size.Height {
 			visible = true
 		}
 	}

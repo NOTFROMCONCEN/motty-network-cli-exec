@@ -599,6 +599,9 @@ func TestClosingSSHBrowserKeepsRemoteLogsRunning(t *testing.T) {
 func TestRemoteLogOutputAppliesConfiguredKeywordRules(t *testing.T) {
 	_, options := newWorld(t)
 	state := newTestState(t, options)
+	// The eye ships off; a state that never turned it on keeps the log gray.
+	// These rules only apply once the mode is on.
+	state.setHighlighting(true)
 	custom := highlight.RGB(0x93, 0x46, 0xd2)
 	state.highlighting.rules = []highlightRule{
 		{Pattern: "pay[0-9]+", Regex: true, Color: custom},
