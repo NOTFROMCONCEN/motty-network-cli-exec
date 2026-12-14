@@ -281,8 +281,8 @@ func (state *State) declareProxyHubChip(id gfx.ID, label, countLabel string, sel
 // are counted the way ui.Flow breaks them, each chip's measured width placed
 // left to right and wrapped when the next would pass the width the row has.
 func (state *State) proxyHubChipStripHeight(canvas *gfx.Canvas, avail float32, hubs []bastionHub) float32 {
-	const (
-		chipHeight = float32(hostHeaderRowHeight)
+	var (
+		chipHeight = hostHeaderRowHeight
 		gap        = float32(6)
 		bottom     = float32(10)
 	)

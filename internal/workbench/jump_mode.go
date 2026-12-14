@@ -83,7 +83,7 @@ func (state *State) jumpHostCandidates() []Host {
 // menu of saved SSH hosts. A choice picks the host and closes the menu; a press
 // anywhere else closes it and saves.
 func (state *State) declareJumpPicker(page *settingsPage) {
-	picker, m, c := &state.jumpPicker, state.messages, page.c
+	picker, m := &state.jumpPicker, state.messages
 	if picker.open && (!state.jumpModeSettingVisible() || state.modal != modalNone || !state.jumpMode) {
 		picker.open = false
 	}
@@ -95,19 +95,19 @@ func (state *State) declareJumpPicker(page *settingsPage) {
 	controlWidth = min(controlWidth, max(page.width-60, 0))
 	page.lineWith(m.SettingsJumpHostRow, m.SettingsJumpHostDescription, controlWidth, func() {
 		summary := state.jumpHostSummary()
-		trigger := ui.Button(c, summary).Outline().Icon(lucideIcons[iconChevronDown]).Width(controlWidth).
+		trigger := ui.Button(summary).Outline().Icon(lucideIcons[iconChevronDown]).Width(controlWidth).
 			HitWith(hitSettingsJumpHosts, m.SettingsJumpHostRow, gfx.HitOptions{Role: gfx.RoleCombobox, Value: summary, Expanded: picker.open})
 		if !picker.open {
 			return
 		}
 		picker.shown = true
-		ui.PopupLayer(c, popupLayer)
-		ui.Menu(c, trigger, &picker.open, func(items *ui.MenuItems) {
+		ui.PopupLayer(popupLayer)
+		ui.Menu(trigger, &picker.open, func(items *ui.MenuItems) {
 			items.RowHeight(contextMenuRow)
 			for _, host := range state.jumpHostCandidates() {
 				host := host
 				if items.Item(host.Label).Clicked() {
-					c.After(func() {
+					ui.After(func() {
 						state.setJumpHost(host.CatalogID)
 						picker.open = false
 						state.save()

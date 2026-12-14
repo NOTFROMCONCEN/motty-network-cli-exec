@@ -281,7 +281,7 @@ func (state *State) cutoverGuardSession() *Session {
 	return session
 }
 
-func (state *State) declareCutoverGuardDialog(c ui.C) {
+func (state *State) declareCutoverGuardDialog() {
 	guard := &state.cutoverGuard
 	f := state.messages.Fork
 	target := ""
@@ -292,37 +292,37 @@ func (state *State) declareCutoverGuardDialog(c ui.C) {
 	if guard.kind == cutoverBroadcastEnter || state.broadcastOn() {
 		desc = fmt.Sprintf(f.CutoverGuardBroadFmt, guard.targetCount)
 	}
-	viewport := dialogViewport(c)
+	viewport := dialogViewport()
 	width := min(float32(540), max(float32(340), viewport.Width-24))
 	shownLines := min(len(guard.flagged), 5)
 	bodyHeight := float32(shownLines)*22 + 34
-	height := dialogContentHeight(c.Canvas(), *c.Theme(), viewport, width, desc, bodyHeight)
-	dialog := ui.Dialog(c, ui.DialogSpec{
+	height := dialogContentHeight(ui.Canvas(), *ui.PageTheme(), viewport, width, desc, bodyHeight)
+	dialog := ui.Dialog(ui.DialogSpec{
 		Title: f.CutoverGuardTitle, Description: desc, Width: width, Height: height, Layer: dialogLayer,
 		Scope: dialogScope, DismissID: hitCutoverDismiss, CloseID: hitCutoverClose, InitialFocusID: hitCutoverCancel,
 	})
 	dialog.Body(func() {
-		ui.Column(c).Fill().Gap(6).Children(func() {
+		ui.Column().Fill().Gap(6).Children(func() {
 			for index := 0; index < shownLines; index++ {
-				ui.Row(c).Height(22).PadSides(0, 8, 0, 8).Radius(radius.control).Background(withAlpha(state.pal.danger, 0.12)).Items(ui.Center).Children(func() {
-					ui.Text(c, guard.flagged[index]).FontSize(metrics.FontSizeS).MonoFace(state.terminalFontFace).Color(state.pal.danger).Ellipsis()
+				ui.Row().Height(22).PadSides(0, 8, 0, 8).Radius(radius.control).Background(withAlpha(state.pal.danger, 0.12)).Items(ui.Center).Children(func() {
+					ui.Text(guard.flagged[index]).FontSize(metrics.FontSizeS).MonoFace(state.terminalFontFace).Color(state.pal.danger).Ellipsis()
 				})
 			}
-			ui.Paragraph(c, f.CutoverGuardDanger, 2).FontSize(metrics.FontSizeS).Color(state.pal.muted).LineHeight(16)
+			ui.Paragraph(f.CutoverGuardDanger, 2).FontSize(metrics.FontSizeS).Color(state.pal.muted).LineHeight(16)
 		})
 	})
 	dialog.Footer(func() {
 		if guard.kind == cutoverBroadcastEnter {
-			state.dialogActionFooter(c,
+			state.dialogActionFooter(
 				components.ButtonAction{ID: hitCutoverCancel, Label: state.messages.Cancel, Variant: components.ButtonSecondary},
-				components.ButtonAction{ID: hitCutoverSendLocal, Label: f.CutoverGuardSendLocal, Variant: components.ButtonOutline},
-				components.ButtonAction{ID: hitCutoverConfirm, Label: f.CutoverGuardSend, Variant: components.ButtonDestructive},
+				components.ButtonAction{ID: hitCutoverSendLocal, Label: f.CutoverGuardSendLocal, Variant: components.ButtonDefault},
+				components.ButtonAction{ID: hitCutoverConfirm, Label: f.CutoverGuardSend, Variant: components.ButtonDanger},
 			)
 			return
 		}
-		state.dialogActionFooter(c,
+		state.dialogActionFooter(
 			components.ButtonAction{ID: hitCutoverCancel, Label: state.messages.Cancel, Variant: components.ButtonSecondary},
-			components.ButtonAction{ID: hitCutoverConfirm, Label: f.CutoverGuardSend, Variant: components.ButtonDestructive},
+			components.ButtonAction{ID: hitCutoverConfirm, Label: f.CutoverGuardSend, Variant: components.ButtonDanger},
 		)
 	})
 }

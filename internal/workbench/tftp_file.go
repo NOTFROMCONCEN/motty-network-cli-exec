@@ -302,17 +302,17 @@ func (state *State) closeTFTPServer() {
 	}
 }
 
-func (state *State) declareFileServerProtocolTabs(c ui.C) {
+func (state *State) declareFileServerProtocolTabs() {
 	f := state.messages.Fork
-	ui.Row(c).Height(32).Gap(8).MarginSides(0, 0, 8, 0).Items(ui.Center).Children(func() {
-		state.declareButtonSized(c, hitFileServerTabHTTP, f.FileServerTabHTTP, iconFolderOpen, !state.fileServerModeTFTP, false, true, toolbarFont, false).
+	ui.Row().Height(32).Gap(8).MarginSides(0, 0, 8, 0).Items(ui.Center).Children(func() {
+		state.declareButtonSized(hitFileServerTabHTTP, f.FileServerTabHTTP, iconFolderOpen, !state.fileServerModeTFTP, false, true, toolbarFont, false).
 			Height(30).Shrink(0)
-		state.declareButtonSized(c, hitFileServerTabTFTP, f.FileServerTabTFTP, iconDownload, state.fileServerModeTFTP, false, true, toolbarFont, false).
+		state.declareButtonSized(hitFileServerTabTFTP, f.FileServerTabTFTP, iconDownload, state.fileServerModeTFTP, false, true, toolbarFont, false).
 			Height(30).Shrink(0)
 	})
 }
 
-func (state *State) declareTFTPServerBody(c ui.C) {
+func (state *State) declareTFTPServerBody() {
 	m, f, pal := state.messages.HTTPFile, state.messages.Fork, state.pal
 	view := &state.tftpFile
 	state.tftpFileSyncFields()
@@ -329,60 +329,60 @@ func (state *State) declareTFTPServerBody(c ui.C) {
 	}
 
 	// Header
-	ui.Row(c).MinHeight(56).Gap(10).MarginSides(0, 0, 12, 0).Items(ui.Center).Children(func() {
-		ui.Column(c).Grow(1).Gap(3).MarginSides(2, 0, 0, 0).Children(func() {
-			ui.Text(c, f.TFTPTitle).FontSize(18).Weight(gfx.WeightSemibold).Color(pal.text).Ellipsis()
-			ui.Paragraph(c, f.TFTPDescription, 2).FontSize(metrics.FontSizeS).Color(pal.muted).LineHeight(19)
+	ui.Row().MinHeight(56).Gap(10).MarginSides(0, 0, 12, 0).Items(ui.Center).Children(func() {
+		ui.Column().Grow(1).Gap(3).MarginSides(2, 0, 0, 0).Children(func() {
+			ui.Text(f.TFTPTitle).FontSize(18).Weight(gfx.WeightSemibold).Color(pal.text).Ellipsis()
+			ui.Paragraph(f.TFTPDescription, 2).FontSize(metrics.FontSizeS).Color(pal.muted).LineHeight(19)
 		})
 		if running {
-			state.declareButtonSized(c, hitTFTPStop, f.TFTPStop, iconStop, false, true, true, toolbarFont, false).
+			state.declareButtonSized(hitTFTPStop, f.TFTPStop, iconStop, false, true, true, toolbarFont, false).
 				Height(toolbarHeight).Shrink(0)
 		} else {
-			state.declareButtonSized(c, hitTFTPStart, f.TFTPStart, iconPlay, true, false, true, toolbarFont, false).
+			state.declareButtonSized(hitTFTPStart, f.TFTPStart, iconPlay, true, false, true, toolbarFont, false).
 				Height(toolbarHeight).Shrink(0)
 		}
 	})
 
 	// Status card
-	state.declareTFTPStatusCard(c, m, f, pal, snapshot, running)
+	state.declareTFTPStatusCard(m, f, pal, snapshot, running)
 	// Settings card
-	state.declareTFTPSettingsCard(c, m, f, pal, running)
+	state.declareTFTPSettingsCard(m, f, pal, running)
 
 	if running {
-		c.Canvas().RequestFrameIn(time.Second)
+		ui.Canvas().RequestFrameIn(time.Second)
 	}
 }
 
-func (state *State) declareTFTPStatusCard(c ui.C, m i18n.HTTPFileMessages, f i18n.ForkMessages, pal *palette, snapshot tftpfile.Snapshot, running bool) {
+func (state *State) declareTFTPStatusCard(m i18n.HTTPFileMessages, f i18n.ForkMessages, pal *palette, snapshot tftpfile.Snapshot, running bool) {
 	view := &state.tftpFile
-	ui.Column(c).FillWidth().Gap(10).MarginSides(0, 0, 12, 0).PadSides(14, 16, 14, 16).
+	ui.Column().FillWidth().Gap(10).MarginSides(0, 0, 12, 0).PadSides(14, 16, 14, 16).
 		Radius(radius.popup).Background(pal.surface).Children(func() {
-		ui.Row(c).Height(22).Gap(8).Items(ui.Center).Children(func() {
+		ui.Row().Height(22).Gap(8).Items(ui.Center).Children(func() {
 			dot, stateText := pal.faint, m.StatusStopped
 			if running {
 				dot, stateText = pal.success, m.StatusRunning
 			} else if err := state.tftpFileNewError(); err != nil {
 				stateText = err.Error()
 			}
-			ui.Text(c, "●").FontSize(13).Color(dot)
-			ui.Text(c, stateText).FontSize(metrics.FontSizeM).Weight(gfx.WeightSemibold).Color(pal.text)
-			ui.Spacer(c).Grow(1)
+			ui.Text("●").FontSize(13).Color(dot)
+			ui.Text(stateText).FontSize(metrics.FontSizeM).Weight(gfx.WeightSemibold).Color(pal.text)
+			ui.Spacer().Grow(1)
 			if running && !snapshot.StartedAt.IsZero() {
-				ui.Text(c, fmt.Sprintf(m.SinceFmt, snapshot.StartedAt.Format("15:04:05"))).
+				ui.Text(fmt.Sprintf(m.SinceFmt, snapshot.StartedAt.Format("15:04:05"))).
 					FontSize(metrics.FontSizeS).Color(pal.faint)
 			}
 		})
 
-		ui.Row(c).Height(36).Gap(8).Items(ui.Center).Children(func() {
-			ui.Text(c, m.AddressLabel).FontSize(metrics.FontSizeS).Color(pal.muted).Shrink(0)
+		ui.Row().Height(36).Gap(8).Items(ui.Center).Children(func() {
+			ui.Text(m.AddressLabel).FontSize(metrics.FontSizeS).Color(pal.muted).Shrink(0)
 			address := tftpPrimaryAddress(snapshot.Addresses)
 			if address == "" {
 				address = "—"
 			}
-			ui.Text(c, address).FontSize(metrics.FontSizeM).Weight(gfx.WeightMedium).Color(pal.text).
+			ui.Text(address).FontSize(metrics.FontSizeM).Weight(gfx.WeightMedium).Color(pal.text).
 				MonoFace(state.terminalFontFace).Grow(1).Ellipsis()
 			if running {
-				state.declareButtonSized(c, hitTFTPCopyCmd, f.TFTPCopyCommand, iconCopy, false, false, true, toolbarFont, false).
+				state.declareButtonSized(hitTFTPCopyCmd, f.TFTPCopyCommand, iconCopy, false, false, true, toolbarFont, false).
 					Height(32).Shrink(0)
 			}
 		})
@@ -390,20 +390,20 @@ func (state *State) declareTFTPStatusCard(c ui.C, m i18n.HTTPFileMessages, f i18
 		if running {
 			address := tftpPrimaryAddress(snapshot.Addresses)
 			if address != "" {
-				ui.Text(c, fmt.Sprintf(f.TFTPCommandHintFmt, tftpHostOnly(address))).FontSize(metrics.FontSizeS).
+				ui.Text(fmt.Sprintf(f.TFTPCommandHintFmt, tftpHostOnly(address))).FontSize(metrics.FontSizeS).
 					Color(pal.faint).MonoFace(state.terminalFontFace).MaxWidth(560).Ellipsis()
 			}
 			if snapshot.LastFile != "" {
-				ui.Text(c, fmt.Sprintf(f.TFTPLastFileFmt, snapshot.LastFile)).FontSize(metrics.FontSizeS).
+				ui.Text(fmt.Sprintf(f.TFTPLastFileFmt, snapshot.LastFile)).FontSize(metrics.FontSizeS).
 					Color(pal.muted).MaxWidth(560).Ellipsis()
 			}
 		}
 
-		ui.Row(c).Height(46).Gap(10).MarginSides(2, 0, 0, 0).Children(func() {
-			state.declareHTTPFileStat(c, pal, fmt.Sprintf(m.RequestsFmt, snapshot.Requests), m.StatsRequests)
-			state.declareHTTPFileStat(c, pal, httpfile.HumanSize(int64(snapshot.Uploaded)), m.StatsUploaded)
-			state.declareHTTPFileStat(c, pal, httpfile.HumanSize(int64(snapshot.Downloaded)), m.StatsDownloaded)
-			state.declareHTTPFileStat(c, pal, fmt.Sprintf(m.ActiveFmt, snapshot.Active), m.StatsActive)
+		ui.Row().Height(46).Gap(10).MarginSides(2, 0, 0, 0).Children(func() {
+			state.declareHTTPFileStat(pal, fmt.Sprintf(m.RequestsFmt, snapshot.Requests), m.StatsRequests)
+			state.declareHTTPFileStat(pal, httpfile.HumanSize(int64(snapshot.Uploaded)), m.StatsUploaded)
+			state.declareHTTPFileStat(pal, httpfile.HumanSize(int64(snapshot.Downloaded)), m.StatsDownloaded)
+			state.declareHTTPFileStat(pal, fmt.Sprintf(m.ActiveFmt, snapshot.Active), m.StatsActive)
 		})
 
 		if view.notice != "" {
@@ -411,44 +411,44 @@ func (state *State) declareTFTPStatusCard(c ui.C, m i18n.HTTPFileMessages, f i18
 			if view.noticeBad {
 				color = pal.danger
 			}
-			ui.Text(c, view.notice).FontSize(metrics.FontSizeS).Weight(gfx.WeightMedium).Color(color).
+			ui.Text(view.notice).FontSize(metrics.FontSizeS).Weight(gfx.WeightMedium).Color(color).
 				MaxWidth(620).Ellipsis()
 		}
 	})
 }
 
-func (state *State) declareTFTPSettingsCard(c ui.C, m i18n.HTTPFileMessages, f i18n.ForkMessages, pal *palette, running bool) {
+func (state *State) declareTFTPSettingsCard(m i18n.HTTPFileMessages, f i18n.ForkMessages, pal *palette, running bool) {
 	view := &state.tftpFile
-	ui.Column(c).FillWidth().Gap(12).PadSides(14, 16, 16, 16).
+	ui.Column().FillWidth().Gap(12).PadSides(14, 16, 16, 16).
 		Radius(radius.popup).Background(pal.surface).Children(func() {
-		ui.Text(c, m.SettingsTitle).FontSize(metrics.FontSizeM).Weight(gfx.WeightSemibold).Color(pal.text)
+		ui.Text(m.SettingsTitle).FontSize(metrics.FontSizeM).Weight(gfx.WeightSemibold).Color(pal.text)
 		if running {
-			state.declareHTTPFileReadOnlyRow(c, pal, m.DirectoryLabel, view.root)
-			state.declareHTTPFileReadOnlyRow(c, pal, m.PortLabel, strconv.Itoa(int(view.port)))
-			ui.Text(c, m.LockedHint).FontSize(metrics.FontSizeS).Color(pal.faint)
+			state.declareHTTPFileReadOnlyRow(pal, m.DirectoryLabel, view.root)
+			state.declareHTTPFileReadOnlyRow(pal, m.PortLabel, strconv.Itoa(int(view.port)))
+			ui.Text(m.LockedHint).FontSize(metrics.FontSizeS).Color(pal.faint)
 		} else {
-			ui.Row(c).Height(36).Gap(8).Items(ui.Center).Children(func() {
-				ui.TextField(c, &view.dirField, m.DirectoryLabel, m.DirectoryPlaceholder, ui.WithID(hitTFTPDir)).
+			ui.Row().Height(36).Gap(8).Items(ui.Center).Children(func() {
+				ui.TextField(&view.dirField, m.DirectoryLabel, m.DirectoryPlaceholder, ui.WithID(hitTFTPDir)).
 					Height(36).Grow(1).Shrink(0).NavigationKeys()
-				state.declareButtonSized(c, hitTFTPBrowse, m.Browse, iconFolderOpen, false, false, true, toolbarFont, false).
+				state.declareButtonSized(hitTFTPBrowse, m.Browse, iconFolderOpen, false, false, true, toolbarFont, false).
 					Height(toolbarHeight).Shrink(0)
 			})
-			ui.Row(c).Height(36).Gap(10).Items(ui.Center).Children(func() {
-				ui.Text(c, m.PortLabel).FontSize(metrics.FontSizeS).Color(pal.muted).Shrink(0)
-				ui.TextField(c, &view.portField, m.PortLabel, "69", ui.WithID(hitTFTPPort)).
+			ui.Row().Height(36).Gap(10).Items(ui.Center).Children(func() {
+				ui.Text(m.PortLabel).FontSize(metrics.FontSizeS).Color(pal.muted).Shrink(0)
+				ui.TextField(&view.portField, m.PortLabel, "69", ui.WithID(hitTFTPPort)).
 					Width(130).Height(36).Shrink(0).NavigationKeys()
-				ui.Spacer(c).Grow(1)
-				ui.Text(c, f.TFTPPortHint).FontSize(metrics.FontSizeS).Color(pal.faint).Ellipsis()
+				ui.Spacer().Grow(1)
+				ui.Text(f.TFTPPortHint).FontSize(metrics.FontSizeS).Color(pal.faint).Ellipsis()
 			})
 		}
-		ui.Divider(c).Background(pal.line).MarginSides(2, 0, 2, 0)
-		ui.Row(c).MinHeight(36).Gap(10).Items(ui.Center).Children(func() {
-			if ui.Switch(c, &view.allowUpload, "").Changed() {
+		ui.Divider().Background(pal.line).MarginSides(2, 0, 2, 0)
+		ui.Row().MinHeight(36).Gap(10).Items(ui.Center).Children(func() {
+			if ui.Switch(&view.allowUpload, "").Changed() {
 				state.tftpFileApplySwitches()
 			}
-			ui.Column(c).Grow(1).Gap(1).Children(func() {
-				ui.Text(c, f.TFTPAllowUpload).FontSize(metrics.FontSizeM).Color(pal.text)
-				ui.Text(c, f.TFTPAllowUploadHint).FontSize(metrics.FontSizeS).Color(pal.faint)
+			ui.Column().Grow(1).Gap(1).Children(func() {
+				ui.Text(f.TFTPAllowUpload).FontSize(metrics.FontSizeM).Color(pal.text)
+				ui.Text(f.TFTPAllowUploadHint).FontSize(metrics.FontSizeS).Color(pal.faint)
 			})
 		})
 	})

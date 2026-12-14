@@ -14,6 +14,7 @@ import (
 	"github.com/vivaui/viva/app"
 	"github.com/vivaui/viva/gfx"
 	"github.com/vivaui/viva/ui"
+	"github.com/vivaui/viva/ui/desktop"
 	"motty/internal/httpfile"
 	"motty/internal/tftpfile"
 )
@@ -191,7 +192,7 @@ func (w *fileServerWindow) config() app.Config {
 		OnKey:    w.key,
 		OnClosed: w.dispose,
 	}
-	config := ui.Configure(w.windowPage(), base)
+	config := desktop.Configure(w.windowPage(), base)
 	config.Paint = w.paint
 	config.OnScroll = w.scroll
 	return config
@@ -275,7 +276,10 @@ func (state *State) notifyFileServerWindowUpdate(refreshDir bool) {
 	if w == nil || w.closed || w.window == nil {
 		return
 	}
-	w.window.Post(func() {
+	if w.owner == nil || w.owner.options.Post == nil {
+		return
+	}
+	w.owner.options.Post(func() {
 		if w.closed {
 			return
 		}

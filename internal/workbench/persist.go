@@ -694,31 +694,6 @@ func (state *State) snapshot() savedState {
 	state.flushNoteDraft()
 	savedAgent, savedAgentPath := state.sshAgent.saved()
 	saved := savedState{
-		MonitorPanels:              state.dashboard.panelDefinitions(),
-		MonitorActive:              state.dashboard.active,
-		Version:                    stateFileVersion,
-		Language:                   state.savedLanguage(),
-		Theme:                      state.appearanceMode.saved(),
-		ApplicationTheme:           state.applicationTheme.snapshot(),
-		CustomSchemes:              state.savedCustomSchemes(),
-		IconColor:                  state.iconColor.saved(),
-		Corners:                    state.cornerStyle.saved(),
-		TerminalTransparency:       int(state.terminalTransparency.Value),
-		TerminalBlur:               int(state.terminalBlur.Value),
-		D3D11LowMemoryUploads:      state.d3d11LowMemoryUploads,
-		BackgroundOutputAlerts:     state.backgroundOutputAlerts,
-		TabOrientation:             state.tabOrientation.String(),
-		HorizontalTabWidth:         state.horizontalTabWidth,
-		HorizontalTabWidthMode:     state.horizontalTabWidthMode.String(),
-		TabDoubleClick:             state.tabDoubleClick.String(),
-		TabHoverDelayMS:            state.tabHoverDelayMS,
-		TabNumbers:                 state.tabNumbers,
-		NumberDuplicateTabs:        state.numberDuplicateTabs,
-		HiddenNav:                  state.hiddenNav.savedKeys(),
-		NavOrder:                   state.navOrderKeys(),
-		TerminalOnly:               state.terminalOnly,
-		HideAppNavigation:          state.appNavigation.hide,
-		RDPFloatingHosts:           state.rdpFloatingHosts,
 		// fork: the jump mode's state mirrors into the catalog's defaultJump on
 		// every change (syncDefaultJump), but the fields themselves persist only
 		// here — restore() reads them back before mirroring into the catalog.

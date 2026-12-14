@@ -234,8 +234,8 @@ func (state *State) declarePasteReviewDialog() {
 		column := ui.Column().Fill().Gap(6)
 		column.Children(func() {
 			if len(flagged) > 0 {
-				ui.Row(c).Height(22).PadSides(0, 8, 0, 8).Radius(radius.control).Background(withAlpha(state.pal.danger, 0.12)).Items(ui.Center).Children(func() {
-					ui.Text(c, state.messages.Fork.CutoverGuardTitle+" · "+flagged[0]).FontSize(metrics.FontSizeS).Color(state.pal.danger).Ellipsis()
+				ui.Row().Height(22).PadSides(0, 8, 0, 8).Radius(radius.control).Background(withAlpha(state.pal.danger, 0.12)).Items(ui.Center).Children(func() {
+					ui.Text(state.messages.Fork.CutoverGuardTitle + " · " + flagged[0]).FontSize(metrics.FontSizeS).Color(state.pal.danger).Ellipsis()
 				})
 			}
 			if review.readOnly {
