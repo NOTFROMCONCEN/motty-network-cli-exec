@@ -3398,7 +3398,7 @@ const (
 	// over the list starts at the same distance so the two line up.
 	hostCheckLead = 10
 
-	hostHeaderRowGap    = 12
+	hostHeaderRowGap = 12
 )
 
 // hostListHeight is the height of every row of the hosts list.
