@@ -23,26 +23,27 @@ var (
 )
 
 const (
-	hostsBodyGap          = float32(12)
-	hostSideHeaderHeight  = float32(28)
-	hostSideTreeGap       = float32(6)
-	hostSideMinWidth      = float32(160)
-	hostSideMaxWidth      = float32(360)
-	hostSideDefaultWidth  = float32(220)
-	hostSidePaneGap       = float32(12)
-	hostListMinWidth      = float32(320)
-	hostsTwoPaneWidth     = float32(620)
-	hostDragGhostHeight   = float32(24)
-	hostDragGhostRadius   = float32(4)
-	hostDragGhostPadX     = float32(8)
-	hostDragGhostFontSize = float32(13)
-	hostDragGhostMaxWidth = float32(220)
-	hostDragGhostOffsetX  = float32(8)
-	hostDragGhostOffsetY  = float32(12)
-	hostSideRowHeight     = hostsPanelGroupRow
-	hostSideIndent        = hostsPanelIndent
-	hostSideGutter        = paneDividerHitWidth/2 + 1
-	hostsListTopGap       = float32(8)
+	hostsBodyGap           = float32(12)
+	hostSideHeaderHeight   = float32(28)
+	hostSideTreeGap        = float32(6)
+	hostSideMinWidth       = float32(160)
+	hostSideMaxWidth       = float32(360)
+	hostSideDefaultWidth   = float32(220)
+	hostSidePaneGap        = float32(12)
+	hostListMinWidth       = float32(320)
+	hostsTwoPaneWidth      = float32(620)
+	hostDragGhostHeight    = float32(24)
+	hostDragGhostRadius    = float32(4)
+	hostDragGhostPadX      = float32(8)
+	hostDragGhostFontSize  = float32(13)
+	hostDragGhostMaxWidth  = float32(220)
+	hostDragGhostOffsetX   = float32(8)
+	hostDragGhostOffsetY   = float32(12)
+	hostSideRowHeight      = hostsPanelGroupRow
+	hostSideIndent         = hostsPanelIndent
+	hostSideDisclosureSlot = float32(24)
+	hostSideGutter         = paneDividerHitWidth/2 + 1
+	hostsListTopGap        = float32(8)
 )
 
 // hostSideRowKind says what one row of the group tree is: the all-hosts row or

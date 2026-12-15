@@ -822,6 +822,7 @@ func (state *State) snapshot() savedState {
 		SFTPRenameOnClick:          state.sftpRenameOnClick,
 >>>>>>> 0ee75b3 (fix(workbench): repair three regressions the 0.4.77 sync surfaced)
 		// Stored negated so a state written before the choice was remembered
+		// keeps the server pane's default of showing dotfiles.
 		SFTPHiddenOff:              !state.sftpShowHidden,
 		SFTPLocalShowHidden:        state.sftpLocalShowHidden,
 		SFTPPanelWidth:             state.sftpPanelWidth,
