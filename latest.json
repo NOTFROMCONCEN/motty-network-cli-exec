@@ -1,0 +1,26 @@
+{
+  "version": "0.4.80.1",
+  "tag": "v0.4.80-netcli-build.1-genshin",
+  "source": "https://github.com/NOTFROMCONCEN/motty-network-cli-exec/releases/tag/v0.4.80-netcli-build.1-genshin",
+  "notes": "",
+  "files": [
+    {
+      "name": "motty-0.4.80.1-windows-amd64-setup.exe",
+      "size": 18333191,
+      "sha256": "bd4ecb615eecec66e9acf1f95d8faae5eff182aaa0263416ecdbf798b0b0e5b0",
+      "signature": "dW50cnVzdGVkIGNvbW1lbnQ6IHNpZ25hdHVyZSBmcm9tIHRoZSBNb3R0eSByZWxlYXNlIGtleQpSVVFxdjZ3K1hPZzk2a2loOWpsMVJTbktRUU83dXVZSTkxTWNjbjlwUkEyMUxvd01NNXBZZFV5SFhPUXFKYzFmZXFJemJVRUVwZzZIRXJmSFg2R09wR0NkbVBDL3plRmNTd2M9CnRydXN0ZWQgY29tbWVudDogdGltZXN0YW1wOjE3OTczMTkzMTkJZmlsZTptb3R0eS0wLjQuODAuMS13aW5kb3dzLWFtZDY0LXNldHVwLmV4ZQl2ZXJzaW9uOjAuNC44MC4xClJsakJmclZOSWc5NlZQREpLd29RSFhxYXV2VmZvRWNDQ3YwTTBhSUYrcVBnV0ZLTzlrbUJOTG9lcXJQS0xveVJ6WXNsQjB0SWt2b1QxTi9WenYyN0RnPT0K"
+    },
+    {
+      "name": "motty-0.4.80.1-windows-amd64.zip",
+      "size": 25029909,
+      "sha256": "ad8a59698cb96002b67f22295e8e87c9e1ea01cb182b20198aee6cae62b50e4a",
+      "signature": "dW50cnVzdGVkIGNvbW1lbnQ6IHNpZ25hdHVyZSBmcm9tIHRoZSBNb3R0eSByZWxlYXNlIGtleQpSVVFxdjZ3K1hPZzk2bTlFWWtjbFFaQksyMGgwM1hhcUxkMXJITk10N0xQZXBLZzVZR0dERlZMdDJYWUFySGpJSkgwRVlQV2VRUGdLS3BoeTJnZU5ob29adHZmVjNDS216Z2c9CnRydXN0ZWQgY29tbWVudDogdGltZXN0YW1wOjE3OTczMTkzMTkJZmlsZTptb3R0eS0wLjQuODAuMS13aW5kb3dzLWFtZDY0LnppcAl2ZXJzaW9uOjAuNC44MC4xCllzcjY0QUVOZDJEM1lzcDFJcDUySjJIcEU3MHpXWUU3aGNMK014ZGZFYmJKYkxZcVpMQ0FrWURUSmR5bEZ0eHZUQzRzamRoanUzVzNnSklXajh2UUJRPT0K"
+    },
+    {
+      "name": "motty-0.4.80.1-linux-amd64.tar.gz",
+      "size": 24800463,
+      "sha256": "0efe9b1bee0cff845a84cce64a7a494865fd022ea7faaa40d51c916ef69df714",
+      "signature": "dW50cnVzdGVkIGNvbW1lbnQ6IHNpZ25hdHVyZSBmcm9tIHRoZSBNb3R0eSByZWxlYXNlIGtleQpSVVFxdjZ3K1hPZzk2dmgxWlpEMW4xUXBMY2Z0RFdNcnFGRXF1Z3lhSFpUTWJUNHhiZ0R6bWE1cEM1TnpEeHBTVzJXSkIwWldZVXNPaHJUMDJUYStYY3NCNjZnbSs1V1BFZ1E9CnRydXN0ZWQgY29tbWVudDogdGltZXN0YW1wOjE3OTczMTkzMTkJZmlsZTptb3R0eS0wLjQuODAuMS1saW51eC1hbWQ2NC50YXIuZ3oJdmVyc2lvbjowLjQuODAuMQpQamF3bHRDTlRxbHpxeEVBaVB6aHcrcnpncURjN0oybHRUMUt4VEtYWE03Y2dQVEpqSTFNZ1Z1UFFUeXdkaGlhbEkyYVlNdlFFWTlJR0dPZ0poNjJDUT09Cg=="
+    }
+  ]
+}
