@@ -45,7 +45,6 @@ const (
 	hostsListTopGap       = float32(8)
 )
 
-
 // hostSideRowKind says what one row of the group tree is: the all-hosts row or
 // a group. The tree is the page's navigator, so it lists the folders only; the
 // hosts a folder holds are drawn by the list beside it.
