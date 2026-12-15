@@ -1061,9 +1061,9 @@ func TestAIBehaviourChoicesPersistAndSurviveANewWindow(t *testing.T) {
 	// cliTimeoutSeconds keeps the product default (60s): the test never touches
 	// the Net CLI timeout, and reloadAI fills it from defaultAISettings.
 	want := aiSettings{autoUpTo: risk.High, maxSteps: 50, maxTargets: defaultAITargetLimit, contextLines: 120, cliTimeoutSeconds: 60, maxTextBytes: 8 << 20, redact: false, keepHistory: false, mcpMode: gate.ModeObserve, agentMode: gate.ModeObserve}
->>>>>>> 5c8f65d (fix(workbench): repair three regressions the 0.4.77 sync surfaced)
 	if state.ai.settings != want {
 		t.Fatalf("settings = %+v, want %+v", state.ai.settings, want)
+	}
 	if world.changed != 6 {
 		t.Fatalf("the application was told %d times, want 6", world.changed)
 	}
@@ -1086,9 +1086,9 @@ func TestAIBehaviourChoicesPersistAndSurviveANewWindow(t *testing.T) {
 	again.Click(hitAISetRedact)
 	again.Click(hitAISetHistory)
 	if got, want := again.ai.settings, (aiSettings{autoUpTo: risk.Low, maxSteps: 12, maxTargets: defaultAITargetLimit, contextLines: 0, cliTimeoutSeconds: 60, maxTextBytes: attach.MaxTextBytes, redact: true, keepHistory: true, mcpMode: gate.ModeObserve, agentMode: gate.ModeObserve}); got != want {
->>>>>>> 5c8f65d (fix(workbench): repair three regressions the 0.4.77 sync surfaced)
 		t.Fatalf("settings = %+v, want %+v", got, want)
 	}
+}
 
 func paintedSettings(state *State) (*gfx.Canvas, []string) {
 	var canvas gfx.Canvas
