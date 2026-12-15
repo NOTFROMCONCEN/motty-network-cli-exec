@@ -51,7 +51,7 @@ with_retry() {
 }
 
 VERSION=""
-BASE="0.4.78"
+BASE="0.4.80"
 CODENAME="Genshin"
 NOTES=""
 KEY=""
