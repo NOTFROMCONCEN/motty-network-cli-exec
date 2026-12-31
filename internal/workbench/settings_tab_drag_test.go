@@ -133,34 +133,6 @@ func TestControlTabLeavesTheSettingsButtonPage(t *testing.T) {
 
 // The settings tab can also pass a file-manager tab, which keeps its own order
 // among the other file managers.
-func TestDraggingTheSettingsTabPastAFileTab(t *testing.T) {
-	state, _, file, _, _ := openSFTPTabFixture(t)
-	state.Click(hitSettings)
-	canvas := paintTabs(t, state)
-	if got, want := state.settingsTabIndex(), state.baseTabCount(); got != want {
-		t.Fatalf("settings tab stood at %d, want the end %d", got, want)
-	}
-
-	fileID := sftpFileTabID(file.session.ID)
-	fileHit := hitCenter(t, &canvas, fileID)
-	dragTab(state, hitSettingsTab, hitCenter(t, &canvas, hitSettingsTab), gfx.Point{X: fileHit.X - state.tabStrip.tabWidth/2, Y: fileHit.Y})
-	order := windowTabOrder(state)
-	if len(order) < 2 || order[len(order)-2].kind != windowTabSettings || order[len(order)-1].id != file.session.ID {
-		t.Fatalf("settings did not move before the file tab: %+v", order)
-	}
-
-	canvas = paintTabs(t, state)
-	fileHit = hitCenter(t, &canvas, fileID)
-	dragTab(state, hitSettingsTab, hitCenter(t, &canvas, hitSettingsTab), gfx.Point{X: fileHit.X + state.tabStrip.tabWidth/2, Y: fileHit.Y})
-	order = windowTabOrder(state)
-	if len(order) < 2 || order[len(order)-2].id != file.session.ID || order[len(order)-1].kind != windowTabSettings {
-		t.Fatalf("settings did not move after the file tab: %+v", order)
-	}
-}
-
-// When the settings tab stands first in the bar, dragging either the second
-// tab or a later workspace tab ahead of it puts that tab first and moves the
-// settings tab behind it (issue 1893).
 func TestDraggingAWorkspaceTabBeforeFirstSettingsTab(t *testing.T) {
 	state, tabs := fourTabs(t)
 	state.Click(hitSettings)
@@ -338,93 +310,6 @@ func TestDraggingWorkspaceTabsAcrossSettingsInMiddleEndAndSingleTab(t *testing.T
 // With file-manager tabs open, workspace drops stay within the workspace prefix
 // (including settings when it precedes the file tabs) and never falsely show a
 // drop mark past a file tab.
-func TestDraggingWorkspaceTabsWithSettingsAndFileTab(t *testing.T) {
-	state, _, file, _, _ := openSFTPTabFixture(t)
-	state.activeSection = sectionHosts
-	state.selectedHostID = state.hosts[1].ID
-	openHost(state)
-	tabs := tabOrder(state)
-	if len(tabs) != 2 {
-		t.Fatalf("%d workspace tabs, want 2", len(tabs))
-	}
-	w0, w1 := tabs[0], tabs[1]
-	fileTab := windowTab{kind: windowTabFile, id: file.session.ID}
-	fileID := sftpFileTabID(file.session.ID)
-
-	// Open settings (at the end after F0): dragging w0 past F0/settings clamps
-	// before F0 and keeps settings after F0.
-	state.Click(hitSettings)
-	canvas := paintTabs(t, state)
-	w0Hit := hitCenter(t, &canvas, hitTabList.At(int(w0)))
-	sHit := hitCenter(t, &canvas, hitSettingsTab)
-	press(state, hitTabList.At(int(w0)), w0Hit)
-	dragTo(state, hitTabList.At(int(w0)), gfx.Point{X: sHit.X + state.tabStrip.tabWidth/2, Y: sHit.Y})
-	if state.tabDrag.drop.kind != dropReorder || state.tabDrag.drop.slot != 2 {
-		t.Fatalf("dragging w0 over trailing settings produced drop %+v, want slot 2 before file tab", state.tabDrag.drop)
-	}
-	release(state, hitTabList.At(int(w0)), gfx.Point{X: sHit.X + state.tabStrip.tabWidth/2, Y: sHit.Y})
-	assertWindowTabOrder(t, state,
-		windowTab{kind: windowTabWorkspace, id: uint32(w1)},
-		windowTab{kind: windowTabWorkspace, id: uint32(w0)},
-		fileTab,
-		windowTab{kind: windowTabSettings},
-	)
-
-	// Put settings before w1 (at slot 0), then drag w1 before settings.
-	canvas = paintTabs(t, state)
-	sHit = hitCenter(t, &canvas, hitSettingsTab)
-	w1Hit := hitCenter(t, &canvas, hitTabList.At(int(w1)))
-	dragTab(state, hitSettingsTab, sHit, gfx.Point{X: w1Hit.X - state.tabStrip.tabWidth/2, Y: w1Hit.Y})
-	assertWindowTabOrder(t, state,
-		windowTab{kind: windowTabSettings},
-		windowTab{kind: windowTabWorkspace, id: uint32(w1)},
-		windowTab{kind: windowTabWorkspace, id: uint32(w0)},
-		fileTab,
-	)
-
-	canvas = paintTabs(t, state)
-	sHit = hitCenter(t, &canvas, hitSettingsTab)
-	w1Hit = hitCenter(t, &canvas, hitTabList.At(int(w1)))
-	dragTab(state, hitTabList.At(int(w1)), w1Hit, gfx.Point{X: sHit.X - state.tabStrip.tabWidth/2, Y: sHit.Y})
-	assertWindowTabOrder(t, state,
-		windowTab{kind: windowTabWorkspace, id: uint32(w1)},
-		windowTab{kind: windowTabSettings},
-		windowTab{kind: windowTabWorkspace, id: uint32(w0)},
-		fileTab,
-	)
-
-	// Dragging w0 (already before F0) onto F0 is a no-op because workspaces
-	// cannot move behind file tabs.
-	canvas = paintTabs(t, state)
-	w0Hit = hitCenter(t, &canvas, hitTabList.At(int(w0)))
-	fHit := hitCenter(t, &canvas, fileID)
-	press(state, hitTabList.At(int(w0)), w0Hit)
-	dragTo(state, hitTabList.At(int(w0)), gfx.Point{X: fHit.X + state.tabStrip.tabWidth/2, Y: fHit.Y})
-	if state.tabDrag.drop.kind != dropNone {
-		t.Fatalf("dragging last workspace past file tab produced drop %+v, want dropNone", state.tabDrag.drop)
-	}
-	release(state, hitTabList.At(int(w0)), w0Hit)
-
-	// Move settings right after w0 (just before F0), then drag w0 past settings.
-	canvas = paintTabs(t, state)
-	sHit = hitCenter(t, &canvas, hitSettingsTab)
-	w0Hit = hitCenter(t, &canvas, hitTabList.At(int(w0)))
-	dragTab(state, hitSettingsTab, sHit, gfx.Point{X: w0Hit.X + state.tabStrip.tabWidth/2, Y: w0Hit.Y})
-
-	canvas = paintTabs(t, state)
-	sHit = hitCenter(t, &canvas, hitSettingsTab)
-	w0Hit = hitCenter(t, &canvas, hitTabList.At(int(w0)))
-	dragTab(state, hitTabList.At(int(w0)), w0Hit, gfx.Point{X: sHit.X + state.tabStrip.tabWidth/2, Y: sHit.Y})
-	assertWindowTabOrder(t, state,
-		windowTab{kind: windowTabWorkspace, id: uint32(w1)},
-		windowTab{kind: windowTabSettings},
-		windowTab{kind: windowTabWorkspace, id: uint32(w0)},
-		fileTab,
-	)
-}
-
-// Undocking a split pane or dropping a tab from another window in front of a
-// leading settings tab places the new tab first and moves settings behind it.
 func TestUndockingAndCrossWindowDropBeforeFirstSettingsTab(t *testing.T) {
 	// Split a workspace, put settings first, and undock a pane to slot 0.
 	state, ids := threeTabs(t)

@@ -101,27 +101,27 @@ func TestDetachedSFTPSavesLinkUnderNewNameWithRelativeTarget(t *testing.T) {
 		t.Fatal(err)
 	}
 	w.refresh(false)
-	dualWait(t, state, w, window, func() bool { return !w.view.busy && len(w.folder(false).rows) == 3 })
+	dualWait(t, state, w, window, func() bool { return !fixtureTabView(w).busy && len(w.folder(false).rows) == 3 })
 	dualClickID(t, window, dualRow(t, w, false, "latest"))
 	id := sftpWindowMenuActions.At(sftpWindowActionIndex(hitSFTPSaveLinkAs))
 	if w.windowMenuRowLabel(id) == "" {
 		t.Fatal("the remote link has no Save as action")
 	}
 	w.clickFileMenuAction(id)
-	dualWait(t, state, w, window, func() bool { return w.view.dialog == sftpDialogSymlink })
+	dualWait(t, state, w, window, func() bool { return fixtureTabView(w).dialog == sftpDialogSymlink })
 	if _, ok := snapshotButton(window.Snapshot(), state.messages.FileWindow.Save); !ok {
 		t.Fatal("the link dialog should have a Save button")
 	}
-	w.view.dialogEditor = *text.NewEditor("renamed")
-	w.view.dialogEditor2 = *text.NewEditor("../new target")
+	fixtureTabView(w).dialogEditor = *text.NewEditor("renamed")
+	fixtureTabView(w).dialogEditor2 = *text.NewEditor("../new target")
 	// The remote pane can follow the terminal into another directory while
 	// the fields are open. Save must still address the link we opened.
-	w.view.path = "/home/test/docs"
+	fixtureTabView(w).path = "/home/test/docs"
 	w.click(hitSFTPDialogSubmit)
 	dualWait(t, state, w, window, func() bool {
 		remote.mu.Lock()
 		defer remote.mu.Unlock()
-		return !w.view.busy && remote.links["/home/test/renamed"] == "../new target"
+		return !fixtureTabView(w).busy && remote.links["/home/test/renamed"] == "../new target"
 	})
 	remote.mu.Lock()
 	defer remote.mu.Unlock()

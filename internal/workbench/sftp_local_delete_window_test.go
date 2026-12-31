@@ -13,7 +13,7 @@ import (
 // the server's pane has (issue #667).
 func TestSFTPWindowDeletesLocalEntriesThroughTheSameDialog(t *testing.T) {
 	state, w, _, host, localDir := dualSFTPFixture(t, 1)
-	view := w.view
+	view := fixtureTabView(w)
 	w.folder(true).selectRow(localRowIndex(t, w, "tree"), 0)
 	w.selectionChanged(true)
 	w.invalidate()
@@ -27,16 +27,16 @@ func TestSFTPWindowDeletesLocalEntriesThroughTheSameDialog(t *testing.T) {
 		t.Fatal("the local pane's delete button is not painted")
 	}
 	hasDelete := false
-	for _, action := range w.selectionActions(true) {
+	for _, action := range w.selectionActions(w.activeSide) {
 		hasDelete = hasDelete || action.index == sftpWindowActionIndex(hitSFTPDelete)
 	}
 	if !hasDelete {
 		t.Fatal("the local pane's action bar has no delete")
 	}
-	if !sftpMenuRowIDs(state.sftpMenuRows(&w.session, view))[hitSFTPMenuDelete] {
+	if !sftpMenuRowIDs(state.sftpMenuRows(&fixtureTab(w).session, view))[hitSFTPMenuDelete] {
 		t.Fatal("the local pane's context menu has no delete")
 	}
-	w.fileAction(true, hitSFTPDelete)
+	w.fileAction(w.activeSide, hitSFTPDelete)
 	if view.dialog != sftpDialogDelete || view.dialogEntry.Name != "tree" {
 		t.Fatalf("window local delete dialog = %v %q", view.dialog, view.dialogEntry.Name)
 	}

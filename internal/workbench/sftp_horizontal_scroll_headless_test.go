@@ -144,7 +144,7 @@ func TestSFTPWindowEmptyFolderScrollsColumnHeaders(t *testing.T) {
 	w.ui.split.Ratio = 0
 	w.navigate(true, empty)
 	dualWait(t, state, w, view, func() bool {
-		return w.view.lfolder.path == empty && !w.view.localBusy && len(w.view.lfolder.rows) == 0
+		return fixtureTabView(w).lfolder.path == empty && !fixtureTabView(w).localBusy && len(fixtureTabView(w).lfolder.rows) == 0
 	})
 	w.invalidate()
 	if err := view.Driver().Pump(); err != nil {
@@ -154,7 +154,7 @@ func TestSFTPWindowEmptyFolderScrollsColumnHeaders(t *testing.T) {
 		t.Fatal(err)
 	}
 
-	scroll := w.view.lfolder.listScroll
+	scroll := fixtureTabView(w).lfolder.listScroll
 	list := w.ui.list[0]
 	if scroll == nil || scroll.MaxX() <= 0 {
 		t.Fatal("empty narrow window pane did not overflow horizontally")
@@ -444,7 +444,7 @@ func TestSFTPWindowHorizontalScrollbarFollowsHeaderAndHidesWhenWide(t *testing.T
 	w.ui.split.Pos = 260
 	w.ui.split.Ratio = 0
 	w.navigate(true, dir)
-	dualWait(t, state, w, view, func() bool { return len(w.view.lfolder.rows) >= 5 })
+	dualWait(t, state, w, view, func() bool { return len(fixtureTabView(w).lfolder.rows) >= 5 })
 	w.invalidate()
 	if err := view.Driver().Pump(); err != nil {
 		t.Fatal(err)
@@ -453,7 +453,7 @@ func TestSFTPWindowHorizontalScrollbarFollowsHeaderAndHidesWhenWide(t *testing.T
 		t.Fatal(err)
 	}
 
-	folder := &w.view.lfolder
+	folder := &fixtureTabView(w).lfolder
 	scroll := folder.listScroll
 	if scroll == nil || scroll.MaxX() <= 0 {
 		t.Fatalf("narrow window pane should overflow horizontally: scroll=%+v", scroll)
@@ -608,7 +608,7 @@ func TestSFTPWindowColumnHeaderDragReorders(t *testing.T) {
 	w.ui.split.Pos = 560
 	w.ui.split.Ratio = 0
 	w.navigate(true, dir)
-	dualWait(t, state, w, view, func() bool { return len(w.view.lfolder.rows) >= 1 })
+	dualWait(t, state, w, view, func() bool { return len(fixtureTabView(w).lfolder.rows) >= 1 })
 	w.invalidate()
 	if err := view.Driver().Pump(); err != nil {
 		t.Fatal(err)

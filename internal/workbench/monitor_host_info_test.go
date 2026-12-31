@@ -5,6 +5,7 @@ import (
 	"strings"
 	"testing"
 
+	"github.com/vivaui/viva/app"
 	"github.com/vivaui/viva/components"
 	"github.com/vivaui/viva/gfx"
 	"motty/internal/remotestats"
@@ -266,4 +267,41 @@ func TestMonitorHostAddressCopyLeavesTheAddressLineUnchanged(t *testing.T) {
 	if canvasContainsText(&canvas, state.messages.Monitor.AddressCopied) {
 		t.Fatal("copy feedback was appended to the host information line")
 	}
+}
+
+const (
+	privacyTestName    = "SENSITIVE-NAME-471"
+	privacyTestAddress = "sensitive-host.example.com"
+	privacyTestUser    = "SENSITIVE-USER-471"
+)
+
+func hostPrivacyCanvas(t *testing.T) gfx.Canvas {
+	t.Helper()
+	engine := app.PlatformTextEngine()
+	if engine == nil {
+		t.Skip("platform text engine is unavailable")
+	}
+	var canvas gfx.Canvas
+	canvas.SetTextEngine(engine)
+	return canvas
+}
+
+func assertHostSecretsAbsent(t *testing.T, canvas *gfx.Canvas, values ...string) {
+	t.Helper()
+	for _, text := range canvas.Texts() {
+		for _, value := range values {
+			if strings.Contains(text.Value, value) {
+				t.Fatalf("painted text %q contains the private %q", text.Value, value)
+			}
+		}
+	}
+}
+
+func canvasContainsText(canvas *gfx.Canvas, value string) bool {
+	for _, text := range canvas.Texts() {
+		if strings.Contains(text.Value, value) {
+			return true
+		}
+	}
+	return false
 }

@@ -30,9 +30,9 @@ func TestControlVFollowsThePlatformsTerminal(t *testing.T) {
 	}
 	for _, tc := range cases {
 		t.Run(tc.name, func(t *testing.T) {
-			saved := terminalPastesOnCtrlV
-			terminalPastesOnCtrlV = func() bool { return tc.pastes }
-			t.Cleanup(func() { terminalPastesOnCtrlV = saved })
+			saved := platformPastesOnCtrlV
+			platformPastesOnCtrlV = func() bool { return tc.pastes }
+			t.Cleanup(func() { platformPastesOnCtrlV = saved })
 
 			state, _, _, shell := liveSession(t)
 			// Run the same contract on macOS, where Paste is Command+V by default.
@@ -82,18 +82,18 @@ func TestControlVFollowsThePlatformsTerminal(t *testing.T) {
 func TestTerminalPasteChordOnlyShowsAChordThatPastes(t *testing.T) {
 	state, _, _, _ := liveSession(t)
 	state.shortcuts.chords.Set(shortcutPaste, keymap.Chord{Modifiers: gfx.ModifierControl, Char: 'v'})
-	saved := terminalPastesOnCtrlV
-	t.Cleanup(func() { terminalPastesOnCtrlV = saved })
+	saved := platformPastesOnCtrlV
+	t.Cleanup(func() { platformPastesOnCtrlV = saved })
 
 	ctrlV := keymap.Chord{Modifiers: gfx.ModifierControl, Char: 'v'}
 	ctrlShiftV := keymap.Chord{Modifiers: gfx.ModifierControl | gfx.ModifierShift, Char: 'v'}
 
-	terminalPastesOnCtrlV = func() bool { return true }
+	platformPastesOnCtrlV = func() bool { return true }
 	if got := state.terminalPasteChord(); got != ctrlV {
 		t.Fatalf("Windows terminal paste chord = %v, want %v (Ctrl+V pastes there)", got, ctrlV)
 	}
 
-	terminalPastesOnCtrlV = func() bool { return false }
+	platformPastesOnCtrlV = func() bool { return false }
 	if got := state.terminalPasteChord(); got != ctrlShiftV {
 		t.Fatalf("Linux terminal paste chord = %v, want %v (Ctrl+V goes to the program)", got, ctrlShiftV)
 	}

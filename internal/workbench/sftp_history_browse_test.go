@@ -22,20 +22,20 @@ func TestSFTPHistoryPairedBrowseKeepsBothTimelinesAndBack(t *testing.T) {
 	window.toggleBrowseSync()
 	window.navigate(false, "/home/test/docs")
 	dualWait(t, state, window, preview, func() bool {
-		return !window.navigationBusy() && window.view.lfolder.path == child
+		return !window.navigationBusy() && window.testLocalView().lfolder.path == child
 	})
-	for side, folder := range []*sftpFolder{&window.view.lfolder, &window.view.sftpFolder} {
+	for side, folder := range []*sftpFolder{&window.testLocalView().lfolder, &window.testRemoteView().sftpFolder} {
 		if len(folder.history.entries) < 2 || folder.history.entries[folder.history.cursor].path != folder.path {
 			t.Fatalf("paired browse did not record side %d: path=%q history=%+v", side, folder.path, folder.history)
 		}
 	}
-	if !state.navigateSFTPHistory(window.view, false, -1) {
+	if !state.navigateSFTPHistory(window.testRemoteView(), false, -1) {
 		t.Fatal("paired Back unavailable")
 	}
 	dualWait(t, state, window, preview, func() bool {
-		return !window.navigationBusy() && window.view.path == "/home/test" && window.view.lfolder.path == root
+		return !window.navigationBusy() && window.testRemoteView().path == "/home/test" && window.testLocalView().lfolder.path == root
 	})
-	if !window.browse.enabled || len(window.view.worker.Transfers(nil)) != 0 {
+	if !window.browse.enabled || len(window.testRemoteView().worker.Transfers(nil)) != 0 {
 		t.Fatal("history bypassed paired navigation or changed transfers")
 	}
 }
@@ -48,8 +48,8 @@ func TestSFTPHistoryPairedRemoteEscapeRetiresRequest(t *testing.T) {
 			if err := os.Mkdir(child, 0700); err != nil {
 				t.Fatal(err)
 			}
-			window.view.worker.Close()
-			<-window.view.worker.Done()
+			window.testRemoteView().worker.Close()
+			<-window.testRemoteView().worker.Done()
 			gate := make(chan struct{})
 			gated := &historyGateRemote{workbenchSFTPRemote: remote, started: make(chan int, 1), gates: []chan struct{}{gate}}
 			released := false
@@ -58,8 +58,8 @@ func TestSFTPHistoryPairedRemoteEscapeRetiresRequest(t *testing.T) {
 					close(gate)
 				}
 			})
-			window.view.worker = sftpclient.NewWorker(func() (sftpclient.Remote, error) { return gated, nil }, nil)
-			before := window.view.history
+			window.testRemoteView().worker = sftpclient.NewWorker(func() (sftpclient.Remote, error) { return gated, nil }, nil)
+			before := window.testRemoteView().history
 			if mode == "profile" {
 				window.openPairedBookmark(sftpBookmark{local: child, path: "/home/test/docs"})
 			} else {
@@ -88,20 +88,20 @@ func TestSFTPHistoryPairedRemoteEscapeRetiresRequest(t *testing.T) {
 			}
 			close(gate)
 			released = true
-			historyUntil(t, func() bool { return len(window.view.worker.Results()) > 0 })
-			state.pumpSFTP(&window.session)
+			historyUntil(t, func() bool { return len(window.testRemoteView().worker.Results()) > 0 })
+			state.pumpSFTP(&window.testRemoteTab().session)
 			if window.browse.pending != nil || window.navigationBusy() || window.browse.enabled {
 				t.Fatalf("Escape left %s request locked or synchronization unconfirmed: pending=%+v busy=%v", mode, window.browse.pending, window.navigationBusy())
 			}
-			if window.view.path != "/home/test" || !reflect.DeepEqual(before, window.view.history) {
+			if window.testRemoteView().path != "/home/test" || !reflect.DeepEqual(before, window.testRemoteView().history) {
 				t.Fatal("canceled remote path or late reply changed history")
 			}
 			window.openPairedBookmark(sftpBookmark{local: root, path: "/home/test"})
 			dualWait(t, state, window, preview, func() bool {
-				state.pumpSFTP(&window.session)
+				state.pumpSFTP(&window.testRemoteTab().session)
 				return !window.navigationBusy()
 			})
-			if window.view.path != "/home/test" || window.view.lfolder.path != root {
+			if window.testRemoteView().path != "/home/test" || window.testLocalView().lfolder.path != root {
 				t.Fatal("canceled pair blocked the next profile navigation")
 			}
 		})
@@ -121,18 +121,18 @@ func TestSFTPHistoryPairedAsyncLocalEscapeRetiresRequest(t *testing.T) {
 					t.Fatal(err)
 				}
 			}
-			before := window.view.lfolder.history
+			before := window.testLocalView().lfolder.history
 			window.toggleBrowseSync()
 			if counterpart {
 				window.navigate(false, "/home/test/docs")
 				historyUntil(t, func() bool {
-					state.pumpSFTP(&window.session)
-					return window.pendingLocal == child
+					state.pumpSFTP(&window.testRemoteTab().session)
+					return fixtureTab(window).pendingLocal == child
 				})
 			} else {
 				window.navigate(true, child)
 			}
-			if window.pendingLocal != child || window.browse.pending == nil {
+			if fixtureTab(window).pendingLocal != child || window.browse.pending == nil {
 				t.Fatal("fixture did not start an asynchronous local paired request")
 			}
 			window.key(gfx.KeyEvent{Target: sftpWindowPath[0], Key: gfx.KeyEscape})
@@ -145,12 +145,12 @@ func TestSFTPHistoryPairedAsyncLocalEscapeRetiresRequest(t *testing.T) {
 			if window.browse.pending != nil || window.navigationBusy() || window.browse.enabled {
 				t.Fatalf("local Escape left paired request locked: pending=%+v busy=%v", window.browse.pending, window.navigationBusy())
 			}
-			if window.view.lfolder.path != root || !reflect.DeepEqual(before, window.view.lfolder.history) {
+			if window.testLocalView().lfolder.path != root || !reflect.DeepEqual(before, window.testLocalView().lfolder.history) {
 				t.Fatal("canceled local publication changed history")
 			}
 			window.navigate(true, filepath.Join(root, "tree"))
 			dualWait(t, state, window, host.windows[0].view, func() bool { return !window.navigationBusy() })
-			if window.view.lfolder.path != filepath.Join(root, "tree") {
+			if window.testLocalView().lfolder.path != filepath.Join(root, "tree") {
 				t.Fatal("canceled pair blocked the next local navigation")
 			}
 		})

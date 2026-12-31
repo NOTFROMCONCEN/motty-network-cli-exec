@@ -87,7 +87,7 @@ func TestSFTPWindowLocalPathStaysEditableWhileRemoteNavigates(t *testing.T) {
 		t.Fatalf("the local edit button focused %v", got)
 	}
 	// The server pane is listing; the local pane is not.
-	window.view.busy = true
+	window.testRemoteView().busy = true
 	config := host.windows[0].config
 	if err := preview.Resize(config.Width+1, config.Height); err != nil {
 		t.Fatal(err)
@@ -95,7 +95,7 @@ func TestSFTPWindowLocalPathStaysEditableWhileRemoteNavigates(t *testing.T) {
 	if err := preview.Type("x"); err != nil {
 		t.Fatalf("the local path field stopped accepting typing while the server listed: %v", err)
 	}
-	if draft := window.view.lfolder.pathInput().String(); !strings.Contains(draft, "x") {
+	if draft := window.testRemoteView().lfolder.pathInput().String(); !strings.Contains(draft, "x") {
 		t.Fatalf("local path draft = %q, want the typed x", draft)
 	}
 }
@@ -106,12 +106,9 @@ func TestSFTPWindowBreadcrumbHostedAndPermanentPathInput(t *testing.T) {
 			t.Run(fmt.Sprintf("tab-%t/permanent-%t", tab, permanent), func(t *testing.T) {
 				state, _, window, _, _ := openSFTPTabFixture(t)
 				state.sftpPathInput = permanent
-				config := window.config()
-				if tab {
-					config = app.Config{Title: "File transfer paths", Width: 1100, Height: 720, Tree: Tree(),
-						Paint: state.Paint, OnPointer: state.Pointer, OnKey: state.Key, OnShortcut: state.Shortcut,
-						OnResize: state.Resize, OnWake: state.Wake, TextInput: state.SFTPTabInput}
-				}
+				config := app.Config{Title: "File transfer paths", Width: 1100, Height: 720, Tree: Tree(),
+					Paint: state.Paint, OnPointer: state.Pointer, OnKey: state.Key, OnShortcut: state.Shortcut,
+					OnResize: state.Resize, OnWake: state.Wake, TextInput: state.SFTPTabInput}
 				preview, err := headless.Open(config, nil, headless.Options{Scale: 1.5})
 				if err != nil {
 					t.Fatal(err)
@@ -130,14 +127,14 @@ func TestSFTPWindowBreadcrumbHostedAndPermanentPathInput(t *testing.T) {
 				if err := preview.Driver().Key(gfx.KeyEnter, 0); err != nil {
 					t.Fatal(err)
 				}
-				dualWait(t, state, window, preview, func() bool { return !window.navigationBusy() && window.view.path == "/home/test/docs" })
+				dualWait(t, state, window, preview, func() bool { return !window.navigationBusy() && window.testRemoteView().path == "/home/test/docs" })
 				if err := preview.Resize(config.Width+1, config.Height); err != nil {
 					t.Fatal(err)
 				}
 				if _, input := hitByIDSnapshot(preview.Snapshot().Hits, sftpWindowPath[1]); input != permanent {
-					t.Fatalf("accepted path ignored permanent-input preference: input=%t permanent=%t editing=%t request=%q", input, permanent, window.view.pathEditing, window.view.pathRequest)
+					t.Fatalf("accepted path ignored permanent-input preference: input=%t permanent=%t editing=%t request=%q", input, permanent, window.testRemoteView().pathEditing, window.testRemoteView().pathRequest)
 				}
-				if window.view.lfolder.path == window.view.path {
+				if window.testRemoteView().lfolder.path == window.testRemoteView().path {
 					t.Fatal("remote editing changed the independent local path")
 				}
 				long := "/home/test/" + strings.Repeat("long directory/", 12) + "logs"
@@ -189,7 +186,7 @@ func TestSFTPWindowBreadcrumbDraftCancelsOnEscapeAndFocusLoss(t *testing.T) {
 			if err := preview.Rest(); err != nil {
 				t.Fatal(err)
 			}
-			if window.view.pathEditing || window.view.pathInput().String() != window.view.path || window.view.path != "/home/test" {
+			if window.testRemoteView().pathEditing || window.testRemoteView().pathInput().String() != window.testRemoteView().path || window.testRemoteView().path != "/home/test" {
 				t.Fatal("canceled draft survived or changed the current directory")
 			}
 			dualHit(t, preview, edit)
@@ -212,7 +209,7 @@ func TestSFTPWindowBreadcrumbEditSupportsKeyboardActivation(t *testing.T) {
 			if err := preview.Driver().Key(key, 0); err != nil {
 				t.Fatal(err)
 			}
-			if !window.view.pathEditing || preview.Snapshot().Focused != sftpWindowPath[1] {
+			if !window.testRemoteView().pathEditing || preview.Snapshot().Focused != sftpWindowPath[1] {
 				t.Fatal("keyboard activation did not reopen and focus the path editor")
 			}
 		})
@@ -229,28 +226,28 @@ func TestSFTPWindowBreadcrumbIMEAndFailedNavigationKeepFocusedDraft(t *testing.T
 	if err := preview.Resize(1100, 720); err != nil {
 		t.Fatal(err)
 	}
-	if _, composing := window.view.pathInput().Composition(); !composing || !window.view.pathEditing {
+	if _, composing := window.testRemoteView().pathInput().Composition(); !composing || !window.testRemoteView().pathEditing {
 		t.Fatal("repainting canceled the focused path composition")
 	}
 	if err := preview.Driver().Key(gfx.KeyEnter, 0); err != nil {
 		t.Fatal(err)
 	}
-	if window.view.busy || window.view.path != "/home/test" {
+	if window.testRemoteView().busy || window.testRemoteView().path != "/home/test" {
 		t.Fatal("IME Enter submitted a directory navigation")
 	}
 	if err := preview.Compose(""); err != nil {
 		t.Fatal(err)
 	}
-	window.view.worker.Close()
-	<-window.view.worker.Done()
+	window.testRemoteView().worker.Close()
+	<-window.testRemoteView().worker.Done()
 	gate := make(chan struct{})
 	var once sync.Once
 	release := func() { once.Do(func() { close(gate) }) }
 	t.Cleanup(release)
-	window.view.worker = sftpclient.NewWorker(func() (sftpclient.Remote, error) {
+	window.testRemoteView().worker = sftpclient.NewWorker(func() (sftpclient.Remote, error) {
 		return pendingPathErrorRemote{remote, gate}, nil
 	}, window.invalidate)
-	if err := preview.Driver().SelectText(0, window.view.pathInput().RuneCount()); err != nil {
+	if err := preview.Driver().SelectText(0, window.testRemoteView().pathInput().RuneCount()); err != nil {
 		t.Fatal(err)
 	}
 	if err := preview.Type("missing"); err != nil {
@@ -259,18 +256,18 @@ func TestSFTPWindowBreadcrumbIMEAndFailedNavigationKeepFocusedDraft(t *testing.T
 	if err := preview.Driver().Key(gfx.KeyEnter, 0); err != nil {
 		t.Fatal(err)
 	}
-	if !window.view.busy || !window.view.pathEditing || preview.Snapshot().Focused != sftpWindowPath[1] {
+	if !window.testRemoteView().busy || !window.testRemoteView().pathEditing || preview.Snapshot().Focused != sftpWindowPath[1] {
 		t.Fatal("pending navigation lost its focused path editor")
 	}
 	if err := preview.Resize(1101, 720); err != nil {
 		t.Fatal(err)
 	}
-	if window.view.pathInput().String() != "missing" || !window.view.pathEditing {
+	if window.testRemoteView().pathInput().String() != "missing" || !window.testRemoteView().pathEditing {
 		t.Fatal("pending read-only repaint replaced the submitted draft")
 	}
 	release()
 	dualWait(t, state, window, preview, func() bool { return !window.navigationBusy() })
-	if window.view.path != "/home/test" || window.view.pathInput().String() != "missing" || !window.view.pathEditing || preview.Snapshot().Focused != sftpWindowPath[1] {
+	if window.testRemoteView().path != "/home/test" || window.testRemoteView().pathInput().String() != "missing" || !window.testRemoteView().pathEditing || preview.Snapshot().Focused != sftpWindowPath[1] {
 		t.Fatal("failed navigation discarded the draft or its focus")
 	}
 }

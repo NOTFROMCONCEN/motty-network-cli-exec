@@ -18,7 +18,7 @@ func TestSFTPWindowFooterKeepsFeedbackAcrossListings(t *testing.T) {
 		return false
 	}
 	paint := func() {
-		w.window.Invalidate()
+		w.owner.options.Invalidate()
 		view.Driver().Pump()
 	}
 
@@ -30,16 +30,16 @@ func TestSFTPWindowFooterKeepsFeedbackAcrossListings(t *testing.T) {
 
 	// A listing count must not hide what the operation just reported.
 	delivered := fmt.Sprintf(state.messages.SFTPDownloadedFmt, "11 B", filepath.Join(localDir, "notes-out.txt"))
-	w.view.status = delivered
-	w.view.setItemCountStatus(state.messages.SFTPItemsFmt, 3)
+	fixtureTabView(w).status = delivered
+	fixtureTabView(w).setItemCountStatus(state.messages.SFTPItemsFmt, 3)
 	paint()
 	if !shows(delivered) {
 		t.Fatal("a listing count replaced the operation feedback")
 	}
 
 	// A listing that had nothing else to say retires its own message.
-	w.view.startListingStatus(state.messages.SFTPLoading)
-	w.view.setItemCountStatus(state.messages.SFTPItemsFmt, len(w.view.rows))
+	fixtureTabView(w).startListingStatus(state.messages.SFTPLoading)
+	fixtureTabView(w).setItemCountStatus(state.messages.SFTPItemsFmt, len(fixtureTabView(w).rows))
 	paint()
 	if shows(state.messages.SFTPLoading) {
 		t.Fatal("a completed listing kept its loading message")
@@ -60,8 +60,8 @@ func TestSFTPWindowCountsApproximateListingsAsSuch(t *testing.T) {
 		}
 		return false
 	}
-	w.view.approximate = true
-	w.window.Invalidate()
+	fixtureTabView(w).approximate = true
+	w.owner.options.Invalidate()
 	view.Driver().Pump()
 
 	rows := len(w.folder(false).rows)

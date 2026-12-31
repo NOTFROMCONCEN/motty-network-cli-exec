@@ -23,7 +23,7 @@ func TestSFTPHistorySamePathRefreshPreservesWindowScroll(t *testing.T) {
 			}
 			remote.mu.Lock()
 			for index := range 80 {
-				remote.entries[window.view.path] = append(remote.entries[window.view.path], workbenchFileInfo{
+				remote.entries[window.testRemoteView().path] = append(remote.entries[window.testRemoteView().path], workbenchFileInfo{
 					name: fmt.Sprintf("remote-%03d", index), mode: 0600,
 				})
 			}
@@ -31,7 +31,7 @@ func TestSFTPHistorySamePathRefreshPreservesWindowScroll(t *testing.T) {
 			window.refresh(true)
 			window.refresh(false)
 			dualWait(t, state, window, preview, func() bool {
-				return !window.view.busy && window.pendingLocal == "" && len(window.view.rows) > 70
+				return !window.testRemoteView().busy && fixtureTab(window).pendingLocal == "" && len(window.testRemoteView().rows) > 70
 			})
 			side := 0
 			if mode == "remote" {
@@ -53,13 +53,13 @@ func TestSFTPHistorySamePathRefreshPreservesWindowScroll(t *testing.T) {
 			case "remote":
 				window.refresh(false)
 			case "download":
-				if _, ok := window.view.worker.QueueDownload("/home/test/notes.txt", destination, false, sftpclient.ExistingFail); !ok {
+				if _, ok := window.testRemoteView().worker.QueueDownload("/home/test/notes.txt", destination, false, sftpclient.ExistingFail); !ok {
 					t.Fatal("download rejected")
 				}
-				window.localRefresh = true
+				fixtureTab(window).localRefresh = true
 			}
 			dualWait(t, state, window, preview, func() bool {
-				return !window.view.busy && window.pendingLocal == "" && !window.localRefresh && !sftpTransfersActive(window.view.transfers)
+				return !window.testRemoteView().busy && fixtureTab(window).pendingLocal == "" && !fixtureTab(window).localRefresh && !sftpTransfersActive(window.testRemoteView().transfers)
 			})
 			if err := preview.Rest(); err != nil {
 				t.Fatal(err)

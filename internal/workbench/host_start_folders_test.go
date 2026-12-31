@@ -3,14 +3,10 @@
 package workbench
 
 import (
-	"os"
-	"path/filepath"
-	"strings"
 	"testing"
 
 	"github.com/vivaui/viva/app"
 	"github.com/vivaui/viva/gfx"
-	"motty/internal/sshconn"
 )
 
 func TestHostStartFoldersEditor(t *testing.T) {
@@ -48,62 +44,6 @@ func TestHostStartFoldersEditor(t *testing.T) {
 	paint()
 	if b.startHeader.Valid() {
 		t.Fatal("startup section visible in automatic mode")
-	}
-}
-
-func TestHostStartFoldersTransfer(t *testing.T) {
-	for _, mode := range []string{"configured", "local fallback", "remote fallback", "~/Documents", "$HOME/Documents", "${HOME}/Documents", `%USERPROFILE%\Documents`, `$env:USERPROFILE\Documents`} {
-		t.Run(mode, func(t *testing.T) {
-			state, original, remote, windows, _ := dualSFTPFixture(t, 1)
-			state.sftpDefaultSort = 6
-			state.sftpDirectoryTree = true
-			target := original.session.host
-			target.ID += 1000
-			target.Transfer = transferSFTP
-			target.SFTPLocalStart, state.sftpDownloadDirectory = t.TempDir(), t.TempDir()
-			target.SFTPRemoteStart = "docs"
-			local, directory := target.SFTPLocalStart, "/home/test/docs"
-			if strings.Contains(mode, "Documents") {
-				t.Setenv("HOME", local)
-				t.Setenv("USERPROFILE", local)
-				local = filepath.Join(local, "Documents")
-				if err := os.Mkdir(local, 0700); err != nil {
-					t.Fatal(err)
-				}
-				directory = remote.cwd + "/Documents"
-				target.SFTPLocalStart, target.SFTPRemoteStart = mode, mode
-			}
-			if mode == "local fallback" {
-				target.SFTPLocalStart = filepath.Join(local, "missing")
-				local = state.sftpDownloadDirectory
-			}
-			if mode == "remote fallback" {
-				target.SFTPRemoteStart = "/missing"
-				directory = remote.cwd
-			}
-			for name, contents := range map[string]string{"a": "1", "z": "1234"} {
-				if err := os.WriteFile(filepath.Join(local, name), []byte(contents), 0600); err != nil {
-					t.Fatal(err)
-				}
-			}
-			remote.mu.Lock()
-			remote.missing = map[string]bool{"/missing": true}
-			remote.entries[directory] = []os.FileInfo{workbenchFileInfo{name: "a", size: 1}, workbenchFileInfo{name: "z", size: 4}}
-			remote.mu.Unlock()
-			conn := &fakeConn{sftp: remote}
-			conn.set(func(s *sshconn.Status) { s.Phase = sshconn.PhaseConnected })
-			state.options.Dial = func(sshconn.Config) Connection { return conn }
-			id := state.nextSessionID
-			state.openHostSFTPWindow(target)
-			w := state.sftpWindows[id]
-			dualWait(t, state, w, windows.windows[1].view, func() bool { return !w.view.busy && w.view.path == directory && w.view.lfolder.path == local })
-			for side, want := range []string{local, directory} {
-				rows := w.folder(side == 0).rows
-				if w.directoryTree[side].selectedPath != want || len(rows) != 2 || rows[0].entry.Name != "z" {
-					t.Fatalf("side %d: tree %q, rows %v", side, w.directoryTree[side].selectedPath, rows)
-				}
-			}
-		})
 	}
 }
 

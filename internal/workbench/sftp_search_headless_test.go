@@ -129,7 +129,7 @@ func TestSFTPSearchHeadlessFlow(t *testing.T) {
 func TestSFTPSearchDoesNotStartInTheDetachedWindow(t *testing.T) {
 	state, w, _, host, _ := dualSFTPFixture(t, 1)
 	view := host.windows[0].view
-	w.view.sftpFolder.deep, w.view.lfolder.deep = true, true
+	fixtureTabView(w).sftpFolder.deep, fixtureTabView(w).lfolder.deep = true, true
 	fake := state.sessions[0].conn.(*fakeConn)
 	fake.mu.Lock()
 	opens := fake.sftpOpens
@@ -140,15 +140,15 @@ func TestSFTPSearchDoesNotStartInTheDetachedWindow(t *testing.T) {
 	dualClickID(t, view, sftpWindowRows[1].At(0))
 	dualClickID(t, view, input)
 	dualReplaceFilter(t, view, "notes")
-	if w.view.sftpFolder.search != nil || !w.canTransfer(false) {
-		t.Fatalf("remote filter: search %v, transferable %v, selection %d", w.view.sftpFolder.search != nil, w.canTransfer(false), w.selection(false).count)
+	if fixtureTabView(w).sftpFolder.search != nil || !w.canTransfer(false) {
+		t.Fatalf("remote filter: search %v, transferable %v, selection %d", fixtureTabView(w).sftpFolder.search != nil, w.canTransfer(false), w.selection(false).count)
 	}
 	localInput := dualFind(t, view, w, true)
 	dualReplaceFilter(t, view, "中文")
 	dualClickID(t, view, sftpWindowRows[0].At(0))
 	dualClickID(t, view, localInput)
 	dualReplaceFilter(t, view, "中文上")
-	if w.view.lfolder.search != nil || !w.canTransfer(true) {
+	if fixtureTabView(w).lfolder.search != nil || !w.canTransfer(true) {
 		t.Fatal("typing in the local filter started a search or cleared the selection")
 	}
 	fake.mu.Lock()

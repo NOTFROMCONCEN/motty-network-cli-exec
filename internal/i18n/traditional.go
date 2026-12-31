@@ -2241,8 +2241,8 @@ var traditionalAISettings = AISettingsMessages{
 	MCPTransferDirectoryDesc:   "SFTP 只能從此目錄及其子目錄上傳檔案，也只能下載到這些位置。",
 	MCPTransferDirectoryUnset:  "尚未選擇目錄，代理無法使用 SFTP 上傳或下載檔案。",
 	MCPTransferDirectoryChoose: "選擇資料夾",
-	CLITimeout:     "Net CLI 逾時",
-	CLITimeoutDesc: "AI 在網路裝置上執行指令時至少等待的秒數；裝置回到提示符即提前結束。",
+	CLITimeout:                 "Net CLI 逾時",
+	CLITimeoutDesc:             "AI 在網路裝置上執行指令時至少等待的秒數；裝置回到提示符即提前結束。",
 }
 var traditionalTools = ToolsMessages{
 	SchemeGroup:             "終端機配色",

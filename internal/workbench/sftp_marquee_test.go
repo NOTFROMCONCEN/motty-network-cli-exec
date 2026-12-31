@@ -295,11 +295,11 @@ func TestSFTPPanelMarqueeDragSelectsRows(t *testing.T) {
 func TestSFTPWindowMarqueeDragSelectsRows(t *testing.T) {
 	_, w, _, host, _ := dualSFTPFixture(t, 1)
 	view := host.windows[0].view
-	if w.view.busy || len(w.view.sftpFolder.rows) != 2 {
-		t.Fatalf("fixture is not showing the server's rows: busy=%v rows=%d", w.view.busy, len(w.view.sftpFolder.rows))
+	if fixtureTabView(w).busy || len(fixtureTabView(w).sftpFolder.rows) != 2 {
+		t.Fatalf("fixture is not showing the server's rows: busy=%v rows=%d", fixtureTabView(w).busy, len(fixtureTabView(w).sftpFolder.rows))
 	}
 	list := dualHit(t, view, sftpWindowList[1])
-	w.view.sftpFolder.clearSelection()
+	fixtureTabView(w).sftpFolder.clearSelection()
 	if err := view.Driver().Pump(); err != nil {
 		t.Fatal(err)
 	}
@@ -324,12 +324,12 @@ func TestSFTPWindowMarqueeDragSelectsRows(t *testing.T) {
 	if w.marquee.armed || w.marquee.active {
 		t.Fatal("the window's marquee gesture did not end")
 	}
-	folder := &w.view.sftpFolder
+	folder := &fixtureTabView(w).sftpFolder
 	if got := marqueeSelectedString(folder); got != "0,1" {
 		t.Fatalf("the window drag selected %q, want 0,1", got)
 	}
-	if w.view.local || w.activeLocal {
-		t.Fatalf("the drag did not keep the server's pane active: local=%v activeLocal=%v", w.view.local, w.activeLocal)
+	if fixtureTabView(w).local || fixtureTab(w).isLocal() {
+		t.Fatalf("the drag did not keep the server's pane active: local=%v activeLocal=%v", fixtureTabView(w).local, fixtureTab(w).isLocal())
 	}
 	// A click on the pane's background clears the selection there too.
 	if err := view.Click(x, bottom); err != nil {
@@ -427,9 +427,9 @@ func TestSFTPPanelMarqueeStartsInTheSideGutters(t *testing.T) {
 func TestSFTPWindowMarqueeStartsInTheSideGutters(t *testing.T) {
 	_, w, _, host, _ := dualSFTPFixture(t, 1)
 	view := host.windows[0].view
-	folder := &w.view.sftpFolder
-	if w.view.busy || len(folder.rows) != 2 {
-		t.Fatalf("fixture is not showing the server's rows: busy=%v rows=%d", w.view.busy, len(folder.rows))
+	folder := &fixtureTabView(w).sftpFolder
+	if fixtureTabView(w).busy || len(folder.rows) != 2 {
+		t.Fatalf("fixture is not showing the server's rows: busy=%v rows=%d", fixtureTabView(w).busy, len(folder.rows))
 	}
 	list := w.ui.list[1]
 	if list.Width <= 2*sftpMarqueeGutter {
@@ -464,8 +464,8 @@ func TestSFTPWindowMarqueeStartsInTheSideGutters(t *testing.T) {
 		if got := marqueeSelectedString(folder); got != "0,1" {
 			t.Fatalf("a drag in the %s strip selected %q, want 0,1", strip.name, got)
 		}
-		if w.view.local || w.activeLocal {
-			t.Fatalf("the drag in the %s strip did not make the server's pane active: local=%v activeLocal=%v", strip.name, w.view.local, w.activeLocal)
+		if fixtureTabView(w).local || fixtureTab(w).isLocal() {
+			t.Fatalf("the drag in the %s strip did not make the server's pane active: local=%v activeLocal=%v", strip.name, fixtureTabView(w).local, fixtureTab(w).isLocal())
 		}
 	}
 	// The gutter above the first row starts a drag on its line too.

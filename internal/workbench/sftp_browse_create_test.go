@@ -23,12 +23,12 @@ func TestSFTPBrowseCreatesMissingLocalCounterpartOnlyAfterConfirmation(t *testin
 	w.toggleBrowseSync()
 	roots := w.browse.roots
 	w.navigate(false, "/home/test/docs")
-	dualWait(t, state, w, view, func() bool { return w.view.dialog == sftpDialogBrowseCreateDirectory })
+	dualWait(t, state, w, view, func() bool { return fixtureTabView(w).dialog == sftpDialogBrowseCreateDirectory })
 	target := filepath.Join(root, "docs")
 	if _, err := os.Stat(target); !errors.Is(err, os.ErrNotExist) {
 		t.Fatal("directory was created without confirmation")
 	}
-	if !w.browse.enabled || !w.navigationBusy() || w.view.errorText != "" || len(w.notices.items) != 0 {
+	if !w.browse.enabled || !w.navigationBusy() || fixtureTabView(w).errorText != "" || len(w.notices.items) != 0 {
 		t.Fatal("asking to create lost the pair or showed an error")
 	}
 	if err := view.Rest(); err != nil {
@@ -40,15 +40,15 @@ func TestSFTPBrowseCreatesMissingLocalCounterpartOnlyAfterConfirmation(t *testin
 	dualClickID(t, view, hitSFTPDialogSubmit)
 	dualWait(t, state, w, view, func() bool { return !w.navigationBusy() })
 	info, err := os.Stat(target)
-	if err != nil || !info.IsDir() || !w.browse.enabled || w.browse.roots != roots || w.view.lfolder.path != target || w.view.path != "/home/test/docs" {
+	if err != nil || !info.IsDir() || !w.browse.enabled || w.browse.roots != roots || fixtureTabView(w).lfolder.path != target || fixtureTabView(w).path != "/home/test/docs" {
 		t.Fatalf("creation did not complete the pair: %v", err)
 	}
-	if len(w.view.worker.Transfers(nil)) != 0 {
+	if len(fixtureTabView(w).worker.Transfers(nil)) != 0 {
 		t.Fatal("creation queued a file transfer")
 	}
 	w.navigate(true, root)
 	dualWait(t, state, w, view, func() bool { return !w.navigationBusy() })
-	if w.view.path != "/home/test" || !w.browse.enabled {
+	if fixtureTabView(w).path != "/home/test" || !w.browse.enabled {
 		t.Fatal("subsequent navigation lost synchronization")
 	}
 }
@@ -60,7 +60,7 @@ func TestSFTPBrowseCreateDialogFitsAndInitiallyFocusesPause(t *testing.T) {
 			view := host.windows[0].view
 			w.toggleBrowseSync()
 			w.navigate(false, "/home/test/docs")
-			dualWait(t, state, w, view, func() bool { return w.view.dialog == sftpDialogBrowseCreateDirectory })
+			dualWait(t, state, w, view, func() bool { return fixtureTabView(w).dialog == sftpDialogBrowseCreateDirectory })
 			if err := view.Resize(960, 720); err != nil {
 				t.Fatal(err)
 			}
@@ -79,7 +79,7 @@ func TestSFTPBrowseCreateDialogFitsAndInitiallyFocusesPause(t *testing.T) {
 			if err := view.Driver().Key(gfx.KeyEnter, 0); err != nil {
 				t.Fatal(err)
 			}
-			if w.navigationBusy() || w.browse.enabled || w.view.dialog != sftpDialogNone {
+			if w.navigationBusy() || w.browse.enabled || fixtureTabView(w).dialog != sftpDialogNone {
 				t.Fatal("the initially focused pause action did not dismiss cleanly")
 			}
 			if _, err := os.Stat(filepath.Join(root, "docs")); !errors.Is(err, os.ErrNotExist) {
@@ -92,10 +92,10 @@ func TestSFTPBrowseCreateDialogFitsAndInitiallyFocusesPause(t *testing.T) {
 func TestSFTPBrowseCreatesNestedRemoteCounterpartAndContinues(t *testing.T) {
 	state, w, remote, host, root := dualSFTPFixture(t, 1)
 	view := host.windows[0].view
-	w.view.worker.Close()
-	<-w.view.worker.Done()
+	fixtureTabView(w).worker.Close()
+	<-fixtureTabView(w).worker.Done()
 	backend := &browseMkdirRemote{workbenchSFTPRemote: remote}
-	w.view.worker = sftpclient.NewWorker(func() (sftpclient.Remote, error) { return backend, nil }, func() { w.window.Invalidate() })
+	fixtureTabView(w).worker = sftpclient.NewWorker(func() (sftpclient.Remote, error) { return backend, nil }, func() { w.owner.options.Invalidate() })
 	target := filepath.Join(root, "new parent", "中文 child")
 	if err := os.MkdirAll(target, 0o755); err != nil {
 		t.Fatal(err)
@@ -103,7 +103,7 @@ func TestSFTPBrowseCreatesNestedRemoteCounterpartAndContinues(t *testing.T) {
 	w.toggleBrowseSync()
 	roots := w.browse.roots
 	w.navigate(true, target)
-	dualWait(t, state, w, view, func() bool { return w.view.dialog == sftpDialogBrowseCreateDirectory })
+	dualWait(t, state, w, view, func() bool { return fixtureTabView(w).dialog == sftpDialogBrowseCreateDirectory })
 	remoteTarget := "/home/test/new parent/中文 child"
 	remote.mu.Lock()
 	_, exists := remote.entries[remoteTarget]
@@ -113,7 +113,7 @@ func TestSFTPBrowseCreatesNestedRemoteCounterpartAndContinues(t *testing.T) {
 	}
 	dualClickID(t, view, hitSFTPDialogSubmit)
 	dualWait(t, state, w, view, func() bool { return !w.navigationBusy() })
-	if !w.browse.enabled || w.view.path != remoteTarget || w.view.lfolder.path != target || w.browse.roots != roots {
+	if !w.browse.enabled || fixtureTabView(w).path != remoteTarget || fixtureTabView(w).lfolder.path != target || w.browse.roots != roots {
 		t.Fatal("remote creation did not keep the mapped pair")
 	}
 	remote.mu.Lock()
@@ -121,7 +121,7 @@ func TestSFTPBrowseCreatesNestedRemoteCounterpartAndContinues(t *testing.T) {
 	_, child := remote.entries[remoteTarget]
 	files := len(remote.files)
 	remote.mu.Unlock()
-	if !parent || !child || files != 2 || len(w.view.worker.Transfers(nil)) != 0 {
+	if !parent || !child || files != 2 || len(fixtureTabView(w).worker.Transfers(nil)) != 0 {
 		t.Fatal("creation changed files or omitted a parent")
 	}
 }
@@ -140,10 +140,10 @@ func TestSFTPBrowsePendingPairDoesNotOpenAnotherFileDialog(t *testing.T) {
 	if w.browse.pending == nil {
 		t.Fatal("paired navigation did not start")
 	}
-	w.fileAction(true, hitSFTPNewDirectory)
+	w.fileAction(w.activeSide, hitSFTPNewDirectory)
 	for _, id := range []gfx.ID{sftpWindowNewFile[0], sftpWindowNewFile[1], sftpWindowNewFolder[0], sftpWindowNewFolder[1], hitSFTPBookmarkToggle, hitSFTPLocalStar} {
 		w.click(id)
-		if w.view.dialog != sftpDialogNone || w.view.bookmark.open {
+		if fixtureTabView(w).dialog != sftpDialogNone || fixtureTabView(w).bookmark.open {
 			t.Fatalf("%v opened a competing dialog during paired navigation", id)
 		}
 	}
@@ -153,25 +153,25 @@ func TestSFTPBrowsePendingPairDoesNotOpenAnotherFileDialog(t *testing.T) {
 func TestSFTPBrowseTreatsSFTPNoSuchPathAsMissingCounterpart(t *testing.T) {
 	state, w, remote, host, root := dualSFTPFixture(t, 1)
 	view := host.windows[0].view
-	w.view.worker.Close()
-	<-w.view.worker.Done()
+	fixtureTabView(w).worker.Close()
+	<-fixtureTabView(w).worker.Done()
 	backend := pathErrorRemote{
 		workbenchSFTPRemote: remote,
 		err:                 &sftp.StatusError{Code: 10},
 	}
-	w.view.worker = sftpclient.NewWorker(func() (sftpclient.Remote, error) { return backend, nil }, func() { w.window.Invalidate() })
+	fixtureTabView(w).worker = sftpclient.NewWorker(func() (sftpclient.Remote, error) { return backend, nil }, func() { w.owner.options.Invalidate() })
 	target := filepath.Join(root, "missing")
 	if err := os.Mkdir(target, 0o700); err != nil {
 		t.Fatal(err)
 	}
 	w.toggleBrowseSync()
 	w.navigate(true, target)
-	dualWait(t, state, w, view, func() bool { return w.view.dialog == sftpDialogBrowseCreateDirectory })
+	dualWait(t, state, w, view, func() bool { return fixtureTabView(w).dialog == sftpDialogBrowseCreateDirectory })
 	if w.browse.pending == nil || w.browse.pending.paths[1] != "/home/test/missing" || !w.browse.enabled {
 		t.Fatal("NO_SUCH_PATH did not offer to create the matching directory")
 	}
 	dualClickID(t, view, hitSFTPDialogCancel)
-	if w.navigationBusy() || w.browse.enabled || w.view.path != "/home/test" {
+	if w.navigationBusy() || w.browse.enabled || fixtureTabView(w).path != "/home/test" {
 		t.Fatal("pausing did not keep the existing server directory")
 	}
 }
@@ -183,7 +183,7 @@ func TestSFTPBrowseCreationCanBePausedByButtonEscapeAndClose(t *testing.T) {
 			view := host.windows[0].view
 			w.toggleBrowseSync()
 			w.navigate(false, "/home/test/docs")
-			dualWait(t, state, w, view, func() bool { return w.view.dialog == sftpDialogBrowseCreateDirectory })
+			dualWait(t, state, w, view, func() bool { return fixtureTabView(w).dialog == sftpDialogBrowseCreateDirectory })
 			if cancel == "escape" {
 				if err := view.Driver().Key(gfx.KeyEscape, 0); err != nil {
 					t.Fatal(err)
@@ -193,7 +193,7 @@ func TestSFTPBrowseCreationCanBePausedByButtonEscapeAndClose(t *testing.T) {
 			} else {
 				dualClickID(t, view, hitSFTPDialogCancel)
 			}
-			if w.navigationBusy() || w.browse.enabled || w.view.dialog != sftpDialogNone || w.view.lfolder.path != root || w.view.path != "/home/test/docs" {
+			if w.navigationBusy() || w.browse.enabled || fixtureTabView(w).dialog != sftpDialogNone || fixtureTabView(w).lfolder.path != root || fixtureTabView(w).path != "/home/test/docs" {
 				t.Fatal("pausing did not release the request and keep both visible directories")
 			}
 			if _, err := os.Stat(filepath.Join(root, "docs")); !errors.Is(err, os.ErrNotExist) {
@@ -208,7 +208,7 @@ func TestSFTPBrowseCreationCannotReplaceALocalFile(t *testing.T) {
 	view := host.windows[0].view
 	w.toggleBrowseSync()
 	w.navigate(false, "/home/test/docs")
-	dualWait(t, state, w, view, func() bool { return w.view.dialog == sftpDialogBrowseCreateDirectory })
+	dualWait(t, state, w, view, func() bool { return fixtureTabView(w).dialog == sftpDialogBrowseCreateDirectory })
 	target := filepath.Join(root, "docs")
 	if err := os.WriteFile(target, []byte("keep"), 0o600); err != nil {
 		t.Fatal(err)
@@ -216,7 +216,7 @@ func TestSFTPBrowseCreationCannotReplaceALocalFile(t *testing.T) {
 	w.click(hitSFTPDialogSubmit)
 	dualWait(t, state, w, view, func() bool { return !w.navigationBusy() })
 	got, err := os.ReadFile(target)
-	if err != nil || string(got) != "keep" || w.browse.enabled || w.navigationBusy() || w.view.errorText != "" || len(w.notices.items) != 1 || w.notices.items[0].kind != components.ToastError {
+	if err != nil || string(got) != "keep" || w.browse.enabled || w.navigationBusy() || fixtureTabView(w).errorText != "" || len(w.notices.items) != 1 || w.notices.items[0].kind != components.ToastError {
 		t.Fatal("creation overwrote a file or failed to use a global error")
 	}
 }
@@ -258,8 +258,8 @@ func TestSFTPBrowseRemoteCreationFailureIsGlobalAndLateCreationDoesNotNavigate(t
 		t.Run(map[bool]string{false: "permission", true: "late"}[late], func(t *testing.T) {
 			state, w, remote, host, root := dualSFTPFixture(t, 1)
 			view := host.windows[0].view
-			w.view.worker.Close()
-			<-w.view.worker.Done()
+			fixtureTabView(w).worker.Close()
+			<-fixtureTabView(w).worker.Done()
 			backend := &browseMkdirRemote{workbenchSFTPRemote: remote, failure: os.ErrPermission}
 			if late {
 				backend.failure = nil
@@ -267,14 +267,14 @@ func TestSFTPBrowseRemoteCreationFailureIsGlobalAndLateCreationDoesNotNavigate(t
 				backend.gate = make(chan struct{})
 				defer close(backend.gate)
 			}
-			w.view.worker = sftpclient.NewWorker(func() (sftpclient.Remote, error) { return backend, nil }, func() { w.window.Invalidate() })
+			fixtureTabView(w).worker = sftpclient.NewWorker(func() (sftpclient.Remote, error) { return backend, nil }, func() { w.owner.options.Invalidate() })
 			target := filepath.Join(root, "missing")
 			if err := os.Mkdir(target, 0o700); err != nil {
 				t.Fatal(err)
 			}
 			w.toggleBrowseSync()
 			w.navigate(true, target)
-			dualWait(t, state, w, view, func() bool { return w.view.dialog == sftpDialogBrowseCreateDirectory })
+			dualWait(t, state, w, view, func() bool { return fixtureTabView(w).dialog == sftpDialogBrowseCreateDirectory })
 			w.click(hitSFTPDialogSubmit)
 			if late {
 				select {
@@ -286,7 +286,7 @@ func TestSFTPBrowseRemoteCreationFailureIsGlobalAndLateCreationDoesNotNavigate(t
 				backend.gate <- struct{}{}
 			}
 			dualWait(t, state, w, view, func() bool { return !w.navigationBusy() })
-			if w.browse.enabled || w.view.path != "/home/test" || w.view.errorText != "" {
+			if w.browse.enabled || fixtureTabView(w).path != "/home/test" || fixtureTabView(w).errorText != "" {
 				t.Fatal("creation restored a retired pair or moved the server")
 			}
 			if !late && (len(w.notices.items) != 1 || w.notices.items[0].kind != components.ToastError) {

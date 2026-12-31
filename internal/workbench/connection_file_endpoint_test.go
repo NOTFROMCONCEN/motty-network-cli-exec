@@ -55,7 +55,9 @@ func TestSameFileEndpointKeepsDedicatedWhenPrimaryUnavailable(t *testing.T) {
 	primary := &ssh.Client{}
 	dedicated := &endpointProbeRemote{cwd: "/home/user"}
 
-	openErr := func(context.Context, *ssh.Client) (sftpclient.Remote, error) { return nil, errors.New("primary refused") }
+	openErr := func(context.Context, *ssh.Client) (sftpclient.Remote, error) {
+		return nil, errors.New("primary refused")
+	}
 	if !sameFileEndpoint(context.Background(), openErr, primary, dedicated) {
 		t.Fatal("an unopenable primary backend should keep the dedicated transport")
 	}

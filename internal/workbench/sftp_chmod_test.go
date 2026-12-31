@@ -159,14 +159,14 @@ func TestSFTPWindowBatchChmodThroughContextMenu(t *testing.T) {
 	state, w, _, host, _ := dualSFTPFixture(t, 1)
 	preview := host.windows[0].view
 	w.refresh(false)
-	dualWait(t, state, w, preview, func() bool { return !w.view.busy && len(w.view.rows) >= 2 })
-	selectSFTPNames(t, state, w.view, "docs", "notes.txt")
+	dualWait(t, state, w, preview, func() bool { return !fixtureTabView(w).busy && len(fixtureTabView(w).rows) >= 2 })
+	selectSFTPNames(t, state, fixtureTabView(w), "docs", "notes.txt")
 	w.selectionChanged(false)
 	w.invalidate()
 	if err := preview.RightClickLabel("notes.txt"); err != nil {
 		t.Fatal(err)
 	}
-	actions := w.selectionActions(false)
+	actions := w.selectionActions(w.activeSide)
 	index := sftpWindowActionIndex(hitSFTPChmod)
 	found := false
 	for _, action := range actions {
@@ -179,10 +179,10 @@ func TestSFTPWindowBatchChmodThroughContextMenu(t *testing.T) {
 		t.Fatalf("detached window has no batch permissions action: %+v", actions)
 	}
 	dualClickMenuLabel(t, preview, w.windowMenuRowLabel(sftpWindowMenuActions.At(index)))
-	if w.view.dialog != sftpDialogChmod || len(w.view.dialogEntries) != 2 {
-		t.Fatalf("detached batch permissions dialog = %d, entries = %+v", w.view.dialog, w.view.dialogEntries)
+	if fixtureTabView(w).dialog != sftpDialogChmod || len(fixtureTabView(w).dialogEntries) != 2 {
+		t.Fatalf("detached batch permissions dialog = %d, entries = %+v", fixtureTabView(w).dialog, fixtureTabView(w).dialogEntries)
 	}
-	if w.view.dialogEditor.String() != "" {
-		t.Fatalf("detached mixed modes were prefilled as %q", w.view.dialogEditor.String())
+	if fixtureTabView(w).dialogEditor.String() != "" {
+		t.Fatalf("detached mixed modes were prefilled as %q", fixtureTabView(w).dialogEditor.String())
 	}
 }

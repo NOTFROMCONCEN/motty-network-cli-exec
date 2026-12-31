@@ -8,35 +8,35 @@ import (
 
 func TestParseTargetReadsTheWaysPeopleWriteAHost(t *testing.T) {
 	for input, want := range map[string]target{
-		"example.com":                  {"", "example.com", 22},
-		"  example.com  ":              {"", "example.com", 22},
-		"deploy@example.com":           {"deploy", "example.com", 22},
-		"deploy@example.com:2222":      {"deploy", "example.com", 2222},
-		"example.com:2222":             {"", "example.com", 2222},
-		"192.168.1.1":                  {"", "192.168.1.1", 22},
-		"tester@127.0.0.1:2222":        {"tester", "127.0.0.1", 2222},
-		"ssh deploy@example.com":       {"deploy", "example.com", 22},
-		"ssh -p 2200 deploy@host":      {"deploy", "host", 2200},
-		"ssh -p2200 host":              {"", "host", 2200},
-		"ssh host -p 2200":             {"", "host", 2200},
+		"example.com":                  {"", "example.com", 22, false},
+		"  example.com  ":              {"", "example.com", 22, false},
+		"deploy@example.com":           {"deploy", "example.com", 22, false},
+		"deploy@example.com:2222":      {"deploy", "example.com", 2222, true},
+		"example.com:2222":             {"", "example.com", 2222, true},
+		"192.168.1.1":                  {"", "192.168.1.1", 22, false},
+		"tester@127.0.0.1:2222":        {"tester", "127.0.0.1", 2222, true},
+		"ssh deploy@example.com":       {"deploy", "example.com", 22, false},
+		"ssh -p 2200 deploy@host":      {"deploy", "host", 2200, true},
+		"ssh -p2200 host":              {"", "host", 2200, true},
+		"ssh host -p 2200":             {"", "host", 2200, true},
 		"deploy@host:22 ssh":           {},
-		"user@[::1]:2222":              {"user", "::1", 2222},
-		"user@[::1]":                   {"user", "::1", 22},
-		"::1":                          {"", "::1", 22},
-		"2001:db8::1":                  {"", "2001:db8::1", 22},
-		"my_host-01.local":             {"", "my_host-01.local", 22},
-		"first.last@example.com":       {"first.last", "example.com", 22},
-		"a@b@example.com":              {"a@b", "example.com", 22},
-		"ssh -p 2200 deploy@host:2300": {"deploy", "host", 2200}, // an explicit -p wins
-		"ssh -l deploy host":           {"deploy", "host", 22},
-		"ssh -ldeploy host":            {"deploy", "host", 22},
-		"ssh -l other deploy@host":     {"deploy", "host", 22}, // user@host wins over -l
-		"ssh://deploy@host:2222":       {"deploy", "host", 2222},
-		"ssh://deploy@host:2222/":      {"deploy", "host", 2222},
-		"SSH://host/":                  {"", "host", 22},
-		"ssh://[::1]:2200":             {"", "::1", 2200},
-		"fe80::1%en0":                  {"", "fe80::1%en0", 22},
-		"deploy@[fe80::1%en0]:2222":    {"deploy", "fe80::1%en0", 2222},
+		"user@[::1]:2222":              {"user", "::1", 2222, true},
+		"user@[::1]":                   {"user", "::1", 22, false},
+		"::1":                          {"", "::1", 22, false},
+		"2001:db8::1":                  {"", "2001:db8::1", 22, false},
+		"my_host-01.local":             {"", "my_host-01.local", 22, false},
+		"first.last@example.com":       {"first.last", "example.com", 22, false},
+		"a@b@example.com":              {"a@b", "example.com", 22, false},
+		"ssh -p 2200 deploy@host:2300": {"deploy", "host", 2200, true}, // an explicit -p wins
+		"ssh -l deploy host":           {"deploy", "host", 22, false},
+		"ssh -ldeploy host":            {"deploy", "host", 22, false},
+		"ssh -l other deploy@host":     {"deploy", "host", 22, false}, // user@host wins over -l
+		"ssh://deploy@host:2222":       {"deploy", "host", 2222, true},
+		"ssh://deploy@host:2222/":      {"deploy", "host", 2222, true},
+		"SSH://host/":                  {"", "host", 22, false},
+		"ssh://[::1]:2200":             {"", "::1", 2200, true},
+		"fe80::1%en0":                  {"", "fe80::1%en0", 22, false},
+		"deploy@[fe80::1%en0]:2222":    {"deploy", "fe80::1%en0", 2222, true},
 	} {
 		got, _, _, err := parseTarget(input)
 		if input == "deploy@host:22 ssh" { // two destinations
@@ -67,15 +67,15 @@ func TestParseTargetRejectsWhatItWouldHaveToGuess(t *testing.T) {
 
 func TestParseConnectionReadsTelnetToo(t *testing.T) {
 	for input, want := range map[string]connection{
-		"telnet host":             {target: target{"", "host", 23}, protocol: protocolTelnet, explicitProtocol: true},
-		"telnet host 2323":        {target: target{"", "host", 2323}, protocol: protocolTelnet, explicitProtocol: true},
-		"telnet://host/":          {target: target{"", "host", 23}, protocol: protocolTelnet, explicitProtocol: true},
-		"telnet://host:2323":      {target: target{"", "host", 2323}, protocol: protocolTelnet, explicitProtocol: true},
-		"TELNET://[::1]:9":        {target: target{"", "::1", 9}, protocol: protocolTelnet, explicitProtocol: true},
-		"ssh deploy@host":         {target: target{"deploy", "host", 22}, protocol: protocolSSH, explicitProtocol: true},
-		"ssh://deploy@host:2200/": {target: target{"deploy", "host", 2200}, protocol: protocolSSH, explicitProtocol: true},
+		"telnet host":             {target: target{"", "host", 23, false}, protocol: protocolTelnet, explicitProtocol: true},
+		"telnet host 2323":        {target: target{"", "host", 2323, true}, protocol: protocolTelnet, explicitProtocol: true},
+		"telnet://host/":          {target: target{"", "host", 23, false}, protocol: protocolTelnet, explicitProtocol: true},
+		"telnet://host:2323":      {target: target{"", "host", 2323, true}, protocol: protocolTelnet, explicitProtocol: true},
+		"TELNET://[::1]:9":        {target: target{"", "::1", 9, true}, protocol: protocolTelnet, explicitProtocol: true},
+		"ssh deploy@host":         {target: target{"deploy", "host", 22, false}, protocol: protocolSSH, explicitProtocol: true},
+		"ssh://deploy@host:2200/": {target: target{"deploy", "host", 2200, true}, protocol: protocolSSH, explicitProtocol: true},
 		// A bare address says where, not how.
-		"deploy@host:2200": {target: target{"deploy", "host", 2200}, protocol: protocolSSH},
+		"deploy@host:2200": {target: target{"deploy", "host", 2200, true}, protocol: protocolSSH},
 	} {
 		got, err := parseConnection(input)
 		if err != nil || got != want {
@@ -91,15 +91,15 @@ func TestParseConnectionReadsTelnetToo(t *testing.T) {
 
 func TestParseConnectionReadsRemoteDesktopLinks(t *testing.T) {
 	for input, want := range map[string]connection{
-		"rdp://alice@win.example/":        {target: target{"alice", "win.example", defaultRDPPort}, protocol: protocolRDP, explicitProtocol: true},
-		"rdp://win.example:3390":          {target: target{"", "win.example", 3390}, protocol: protocolRDP, explicitProtocol: true},
-		"RDP://alice@[::1]:3389":          {target: target{"alice", "::1", defaultRDPPort}, protocol: protocolRDP, explicitProtocol: true},
-		"vnc://desk.example":              {target: target{"", "desk.example", defaultVNCPort}, protocol: protocolVNC, explicitProtocol: true},
-		"vnc://ops@desk.example:5902/":    {target: target{"ops", "desk.example", 5902}, protocol: protocolVNC, explicitProtocol: true},
-		"rdp+ssh://alice@win.example":     {target: target{"alice", "win.example", defaultRDPPort}, protocol: protocolRDP, viaSSH: true, explicitProtocol: true},
-		"vnc+ssh://ops@desk.example:5901": {target: target{"ops", "desk.example", 5901}, protocol: protocolVNC, viaSSH: true, explicitProtocol: true},
+		"rdp://alice@win.example/":        {target: target{"alice", "win.example", defaultRDPPort, false}, protocol: protocolRDP, explicitProtocol: true},
+		"rdp://win.example:3390":          {target: target{"", "win.example", 3390, false}, protocol: protocolRDP, explicitProtocol: true},
+		"RDP://alice@[::1]:3389":          {target: target{"alice", "::1", defaultRDPPort, false}, protocol: protocolRDP, explicitProtocol: true},
+		"vnc://desk.example":              {target: target{"", "desk.example", defaultVNCPort, false}, protocol: protocolVNC, explicitProtocol: true},
+		"vnc://ops@desk.example:5902/":    {target: target{"ops", "desk.example", 5902, false}, protocol: protocolVNC, explicitProtocol: true},
+		"rdp+ssh://alice@win.example":     {target: target{"alice", "win.example", defaultRDPPort, false}, protocol: protocolRDP, viaSSH: true, explicitProtocol: true},
+		"vnc+ssh://ops@desk.example:5901": {target: target{"ops", "desk.example", 5901, false}, protocol: protocolVNC, viaSSH: true, explicitProtocol: true},
 		// A desktop link may carry the password in its userinfo, as an SSH link does.
-		"rdp://alice:p%20w@win.example": {target: target{"alice", "win.example", defaultRDPPort}, protocol: protocolRDP, password: "p w", explicitProtocol: true},
+		"rdp://alice:p%20w@win.example": {target: target{"alice", "win.example", defaultRDPPort, false}, protocol: protocolRDP, password: "p w", explicitProtocol: true},
 	} {
 		got, err := parseConnection(input)
 		if err != nil || got != want {
@@ -122,14 +122,14 @@ func TestParseTargetReadsAPasswordOnlyFromAURL(t *testing.T) {
 		want     target
 		password string
 	}{
-		{"ssh://bob:s%40cret@host:2222/", target{"bob", "host", 2222}, "s@cret"},
-		{"sftp://bob:pa%20ss@host/", target{"bob", "host", 22}, "pa ss"},
-		{"SSH://bob:pw@[::1]:2200", target{"bob", "::1", 2200}, "pw"},
-		{"ssh://bob@host", target{"bob", "host", 22}, ""},
-		{"ssh://bob:@host", target{"bob", "host", 22}, ""},
-		{"-p 2222 -l bob -pw secret host", target{"bob", "host", 2222}, "secret"},
+		{"ssh://bob:s%40cret@host:2222/", target{"bob", "host", 2222, true}, "s@cret"},
+		{"sftp://bob:pa%20ss@host/", target{"bob", "host", 22, false}, "pa ss"},
+		{"SSH://bob:pw@[::1]:2200", target{"bob", "::1", 2200, true}, "pw"},
+		{"ssh://bob@host", target{"bob", "host", 22, false}, ""},
+		{"ssh://bob:@host", target{"bob", "host", 22, false}, ""},
+		{"-p 2222 -l bob -pw secret host", target{"bob", "host", 2222, false}, "secret"},
 		// Typed forms keep their old meaning: the colon is part of the login.
-		{"bob:pw@host", target{"bob:pw", "host", 22}, ""},
+		{"bob:pw@host", target{"bob:pw", "host", 22, false}, ""},
 	} {
 		got, password, _, err := parseTarget(test.input)
 		if err != nil || got != test.want || password != test.password {
@@ -145,19 +145,19 @@ func TestParseTargetReadsAPasswordOnlyFromAURL(t *testing.T) {
 
 func TestParseConnectionReadsBastionClientLinks(t *testing.T) {
 	for input, want := range map[string]connection{
-		"xshell://ssh://bob:pw@host:2222":  {target: target{"bob", "host", 2222}, protocol: protocolSSH, password: "pw", explicitProtocol: true},
-		"xshell://ssh//bob:pw@host:2222":   {target: target{"bob", "host", 2222}, protocol: protocolSSH, password: "pw", explicitProtocol: true},
-		"xshell://ssh:bob:pw@host:2222":    {target: target{"bob", "host", 2222}, protocol: protocolSSH, password: "pw", explicitProtocol: true},
-		"xshell://bob:pw@host:2222":        {target: target{"bob", "host", 2222}, protocol: protocolSSH, password: "pw", explicitProtocol: true},
-		"XSHELL://ssh://bob:pw@host:2222/": {target: target{"bob", "host", 2222}, protocol: protocolSSH, password: "pw", explicitProtocol: true},
-		"xshell://bob@host":                {target: target{"bob", "host", 22}, protocol: protocolSSH, explicitProtocol: true},
-		"xshell://sftp://bob:pw@host:2222": {target: target{"bob", "host", 2222}, protocol: protocolSSH, password: "pw", files: true, explicitProtocol: true},
-		"sftp://bob:pw@host:2222":          {target: target{"bob", "host", 2222}, protocol: protocolSSH, password: "pw", files: true, explicitProtocol: true},
-		"xftp://sftp://bob:pw@host:2222":   {target: target{"bob", "host", 2222}, protocol: protocolSSH, password: "pw", files: true, explicitProtocol: true},
-		"xftp://sftp:bob:pw@host:2222":     {target: target{"bob", "host", 2222}, protocol: protocolSSH, password: "pw", files: true, explicitProtocol: true},
-		"xftp://bob:pw@host:2222":          {target: target{"bob", "host", 2222}, protocol: protocolSSH, password: "pw", files: true, explicitProtocol: true},
-		"xshell://host.example.com:2222":   {target: target{"", "host.example.com", 2222}, protocol: protocolSSH, explicitProtocol: true},
-		"xshell://ssh.example.com":         {target: target{"", "ssh.example.com", 22}, protocol: protocolSSH, explicitProtocol: true},
+		"xshell://ssh://bob:pw@host:2222":  {target: target{"bob", "host", 2222, true}, protocol: protocolSSH, password: "pw", explicitProtocol: true},
+		"xshell://ssh//bob:pw@host:2222":   {target: target{"bob", "host", 2222, true}, protocol: protocolSSH, password: "pw", explicitProtocol: true},
+		"xshell://ssh:bob:pw@host:2222":    {target: target{"bob", "host", 2222, true}, protocol: protocolSSH, password: "pw", explicitProtocol: true},
+		"xshell://bob:pw@host:2222":        {target: target{"bob", "host", 2222, true}, protocol: protocolSSH, password: "pw", explicitProtocol: true},
+		"XSHELL://ssh://bob:pw@host:2222/": {target: target{"bob", "host", 2222, true}, protocol: protocolSSH, password: "pw", explicitProtocol: true},
+		"xshell://bob@host":                {target: target{"bob", "host", 22, false}, protocol: protocolSSH, explicitProtocol: true},
+		"xshell://sftp://bob:pw@host:2222": {target: target{"bob", "host", 2222, true}, protocol: protocolSSH, password: "pw", files: true, explicitProtocol: true},
+		"sftp://bob:pw@host:2222":          {target: target{"bob", "host", 2222, true}, protocol: protocolSSH, password: "pw", files: true, explicitProtocol: true},
+		"xftp://sftp://bob:pw@host:2222":   {target: target{"bob", "host", 2222, true}, protocol: protocolSSH, password: "pw", files: true, explicitProtocol: true},
+		"xftp://sftp:bob:pw@host:2222":     {target: target{"bob", "host", 2222, true}, protocol: protocolSSH, password: "pw", files: true, explicitProtocol: true},
+		"xftp://bob:pw@host:2222":          {target: target{"bob", "host", 2222, true}, protocol: protocolSSH, password: "pw", files: true, explicitProtocol: true},
+		"xshell://host.example.com:2222":   {target: target{"", "host.example.com", 2222, true}, protocol: protocolSSH, explicitProtocol: true},
+		"xshell://ssh.example.com":         {target: target{"", "ssh.example.com", 22, false}, protocol: protocolSSH, explicitProtocol: true},
 	} {
 		got, err := parseConnection(input)
 		if err != nil || got != want {

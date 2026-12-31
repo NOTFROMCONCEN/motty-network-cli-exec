@@ -124,3 +124,14 @@ func TestTheIntranetModeStaysOnThisDevice(t *testing.T) {
 		t.Fatalf("the mode is not in the local state: %s", local[localKey])
 	}
 }
+
+// paintedAt is paintedTexts at a height that shows a whole settings page.
+func paintedAt(state *State, width, height float32) []string {
+	var canvas gfx.Canvas
+	state.Paint(&canvas, gfx.Size{Width: width, Height: height})
+	var texts []string
+	for _, text := range canvas.Texts() {
+		texts = append(texts, text.Value)
+	}
+	return texts
+}

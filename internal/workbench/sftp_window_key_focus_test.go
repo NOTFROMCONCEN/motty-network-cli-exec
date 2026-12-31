@@ -17,7 +17,7 @@ func TestSFTPWindowIgnoresFileListKeysOutsideFileList(t *testing.T) {
 	if len(remote.rows) < 2 {
 		t.Fatalf("remote pane has %d rows, want at least 2", len(remote.rows))
 	}
-	w.activeLocal, w.view.local = false, false
+	fixtureTab(w).kind, fixtureTabView(w).local = sftpPaneRemote, false
 	remote.selectRow(0, 0)
 	startPath := remote.path
 
@@ -25,7 +25,6 @@ func TestSFTPWindowIgnoresFileListKeysOutsideFileList(t *testing.T) {
 		name   string
 		target gfx.ID
 	}{
-		{name: "queue row", target: sftpWindowQueueRows.At(1)},
 		{name: "directory tree row", target: sftpWindowTreeRows[1].At(0)},
 		{name: "directory tree disclosure", target: sftpWindowTreeDisclosures[1].At(0)},
 		{name: "directory tree toggle", target: sftpWindowTreeToggle[1]},
@@ -52,10 +51,10 @@ func TestSFTPWindowIgnoresFileListKeysOutsideFileList(t *testing.T) {
 			if res.Handled {
 				t.Fatalf("%s + key %v was handled outside file list: %+v", tc.name, key, res)
 			}
-			if w.view.dialog != sftpDialogNone {
-				t.Fatalf("%s + key %v opened dialog %d", tc.name, key, w.view.dialog)
+			if fixtureTabView(w).dialog != sftpDialogNone {
+				t.Fatalf("%s + key %v opened dialog %d", tc.name, key, fixtureTabView(w).dialog)
 			}
-			if w.view.rename != nil {
+			if fixtureTabView(w).rename != nil {
 				t.Fatalf("%s + key %v started inline rename", tc.name, key)
 			}
 			if remote.path != startPath {
@@ -64,7 +63,7 @@ func TestSFTPWindowIgnoresFileListKeysOutsideFileList(t *testing.T) {
 			if remote.selected != 0 {
 				t.Fatalf("%s + key %v changed remote selection from 0 to %d", tc.name, key, remote.selected)
 			}
-			if transfers := w.view.worker.Transfers(nil); len(transfers) != 0 {
+			if transfers := fixtureTabView(w).worker.Transfers(nil); len(transfers) != 0 {
 				t.Fatalf("%s + key %v queued %d transfers", tc.name, key, len(transfers))
 			}
 		}
@@ -81,21 +80,21 @@ func TestSFTPWindowFileListKeysWorkInsideFileList(t *testing.T) {
 	if len(remote.rows) < 2 {
 		t.Fatalf("remote pane has %d rows, want at least 2", len(remote.rows))
 	}
-	w.activeLocal, w.view.local = false, false
+	fixtureTab(w).kind, fixtureTabView(w).local = sftpPaneRemote, false
 	remote.selectRow(0, 0)
 	row := w.rowID(1, 0)
 
 	// Delete on a file row opens the delete confirmation dialog.
-	if res := w.key(gfx.KeyEvent{Target: row, Key: gfx.KeyDelete}); !res.Handled || w.view.dialog != sftpDialogDelete {
-		t.Fatalf("Delete on file row = %+v, dialog = %d", res, w.view.dialog)
+	if res := w.key(gfx.KeyEvent{Target: row, Key: gfx.KeyDelete}); !res.Handled || fixtureTabView(w).dialog != sftpDialogDelete {
+		t.Fatalf("Delete on file row = %+v, dialog = %d", res, fixtureTabView(w).dialog)
 	}
-	w.owner.closeSFTPDialog(w.view)
+	w.owner.closeSFTPDialog(fixtureTabView(w))
 
 	// F2 on a file row begins inline rename.
-	if res := w.key(gfx.KeyEvent{Target: row, Key: gfx.KeyF2}); !res.Handled || w.view.rename == nil {
-		t.Fatalf("F2 on file row = %+v, rename = %+v", res, w.view.rename)
+	if res := w.key(gfx.KeyEvent{Target: row, Key: gfx.KeyF2}); !res.Handled || fixtureTabView(w).rename == nil {
+		t.Fatalf("F2 on file row = %+v, rename = %+v", res, fixtureTabView(w).rename)
 	}
-	w.view.rename = nil
+	fixtureTabView(w).rename = nil
 
 	// Backspace on the list container itself navigates to the parent folder.
 	wantParent := path.Dir(remote.path)

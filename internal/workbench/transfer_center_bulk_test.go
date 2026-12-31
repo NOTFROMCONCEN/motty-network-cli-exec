@@ -375,15 +375,16 @@ func TestTransferCenterNativeSurfacesCaptureStableHostMetadata(t *testing.T) {
 	if first == nil || first.catalog != session.host.CatalogID || first.address != session.Address {
 		t.Fatal("side panel did not capture host catalog/endpoint")
 	}
-	window := state.newSFTPWindow(session)
-	if !sameTransferHost(first, window.view.transferHost) {
-		t.Fatal("same host's independent window uses another host filter")
+	state.openSFTPWindow(session)
+	window := state.sftpWorkspace
+	if !sameTransferHost(first, window.testRemoteTab().view.transferHost) {
+		t.Fatal("same host's workspace tab uses another host filter")
 	}
 	session.host.CatalogID, session.Address, session.Title = "edited catalog", "other@changed:23", "renamed tab"
 	if sameTransferHost(first, transferHostFor(session)) {
 		t.Fatal("captured host identity followed a mutable catalog/endpoint")
 	}
-	if !sameTransferHost(first, window.view.transferHost) {
+	if !sameTransferHost(first, window.testRemoteTab().view.transferHost) {
 		t.Fatal("editing source host changed captured identity")
 	}
 	firstAdhoc := transferHostFor(&Session{Address: "user@host:22", Title: "Ad hoc 1"})

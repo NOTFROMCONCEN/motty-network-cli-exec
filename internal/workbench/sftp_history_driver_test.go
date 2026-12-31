@@ -4,6 +4,7 @@ package workbench
 
 import (
 	"fmt"
+	"motty/internal/sftpclient"
 	"os"
 	"path/filepath"
 	"reflect"
@@ -288,7 +289,7 @@ func TestSFTPWindowHistoryNativeRestoreAndIndependentMenus(t *testing.T) {
 		}
 	}
 	w.refresh(true)
-	folder := &w.view.lfolder
+	folder := &fixtureTabView(w).lfolder
 	folder.selectRow(28, 0)
 	folder.first = 20
 	w.ui.offset[0] = 20 * sftpRowHeight
@@ -298,19 +299,19 @@ func TestSFTPWindowHistoryNativeRestoreAndIndependentMenus(t *testing.T) {
 	preview.Resize(900, 600)
 	dualClickID(t, preview, sftpWindowMore[0])
 	dualClickMenuLabel(t, preview, w.headerMenuRowLabel(0, sftpWindowHistoryBack[0]))
-	dualWait(t, state, w, preview, func() bool { return w.view.lfolder.path == dir && w.pendingLocal == "" })
+	dualWait(t, state, w, preview, func() bool { return fixtureTabView(w).lfolder.path == dir && fixtureTab(w).pendingLocal == "" })
 	w.wake()
 	preview.Rest()
 	if folder.rows[folder.first].entry.Name != top || folder.selected < 0 || folder.rows[folder.selected].entry.Name != name || folder.anchor < 0 || folder.rows[folder.anchor].entry.Name != anchor || !folder.rows[folder.selected].selected || w.ui.offset[0] != float32(folder.first)*sftpRowHeight {
 		t.Fatal("detached wake/paint lost named place restoration")
 	}
-	remoteBefore := append([]string(nil), w.view.history.recent...)
+	remoteBefore := append([]string(nil), fixtureTabView(w).history.recent...)
 	dualClickID(t, preview, dualRow(t, w, true, name))
 	if err := preview.Driver().Key(gfx.KeyRight, gfx.ModifierAlt); err != nil {
 		t.Fatal(err)
 	}
 	dualWait(t, state, w, preview, func() bool { return folder.path == away })
-	if !reflect.DeepEqual(remoteBefore, w.view.history.recent) {
+	if !reflect.DeepEqual(remoteBefore, fixtureTabView(w).history.recent) {
 		t.Fatal("local native history changed remote side")
 	}
 	for _, language := range []i18n.Language{i18n.English, i18n.Chinese} {
@@ -365,9 +366,9 @@ func TestSFTPHistorySteadyPaintBudget(t *testing.T) {
 	}
 	_, w, _, _, _ := dualSFTPFixture(t, 1)
 	for i := 0; i < 10; i++ {
-		w.view.lfolder.history.touch(fmt.Sprintf("/history/path-%d", i))
+		fixtureTabView(w).lfolder.history.touch(fmt.Sprintf("/history/path-%d", i))
 	}
-	w.view.lfolder.headerMenuOpen = true
+	fixtureTabView(w).lfolder.headerMenuOpen = true
 	var canvas gfx.Canvas
 	w.paint(&canvas, gfx.Size{Width: 900, Height: 640})
 	// The More menu is a page menu now; it paints its rows over the window.
@@ -525,4 +526,21 @@ func TestSFTPUpScrollsToTheDirectoryJustLeft(t *testing.T) {
 		t.Fatalf("Up did not scroll to the selected directory: offset=%g selected=%d want=%d", view.scrollOffset, view.selected, index)
 	}
 	hitOf(t, driver, sftpListRowID(t, view.active(), index))
+}
+
+// waitTransfersDone waits for the transfers the test started to complete; the
+// fixture file that used to hold it was pruned upstream.
+func waitTransfersDone(t *testing.T, state *State, session *Session, count int) {
+	t.Helper()
+	waitSFTP(t, state, session, func(view *sftpView) bool {
+		if len(view.transfers) != count {
+			return false
+		}
+		for _, transfer := range view.transfers {
+			if transfer.State != sftpclient.TransferCompleted {
+				return false
+			}
+		}
+		return true
+	})
 }

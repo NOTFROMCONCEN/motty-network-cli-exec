@@ -15,7 +15,7 @@ import (
 )
 
 func directoryTreeIndex(w *sftpWindow, local bool, location string) int {
-	for index, row := range w.directoryTree[sideIndex(local)].visible {
+	for index, row := range treeTabForSide(w, local).directoryTree.visible {
 		if sameDirectoryTreeTestLocation(local, row.node.path, location) {
 			return index
 		}
@@ -24,7 +24,7 @@ func directoryTreeIndex(w *sftpWindow, local bool, location string) int {
 }
 
 func directoryTreeTestNode(w *sftpWindow, local bool, location string) *sftpTreeNode {
-	tree := &w.directoryTree[sideIndex(local)]
+	tree := &treeTabForSide(w, local).directoryTree
 	if node := tree.nodes[directoryTreePathKey(local, location)]; node != nil {
 		return node
 	}
@@ -53,7 +53,7 @@ func sameDirectoryTreeTestLocation(local bool, left, right string) bool {
 // paints once, so the window reads what the Tree delivered.
 func sftpTreeKey(t *testing.T, w *sftpWindow, event gfx.KeyEvent) gfx.EventResult {
 	t.Helper()
-	result := w.windowPage().Key(event)
+	result := w.owner.Key(event)
 	activate := result.Activate
 	if activate.IsZero() && (event.Key == gfx.KeyEnter || event.Key == gfx.KeySpace) {
 		activate = event.Target
@@ -108,7 +108,7 @@ func waitDirectoryTree(t *testing.T, state *State, w *sftpWindow, view *headless
 		time.Sleep(time.Millisecond)
 	}
 	for side := range 2 {
-		tree := &w.directoryTree[side]
+		tree := &treeTabForSide(w, side == 0).directoryTree
 		t.Logf("tree %d enabled=%t root=%q roots=%d nodes=%d requests=%d current=%q", side, tree.enabled, tree.rootPath, len(tree.roots), len(tree.nodes), len(tree.requests), w.folder(side == 0).path)
 		for _, root := range tree.roots {
 			t.Logf("root path=%q loaded=%t loading=%t children=%d err=%q", root.path, root.loaded, root.loading, len(root.children), root.err)
@@ -126,7 +126,7 @@ func waitDirectoryTree(t *testing.T, state *State, w *sftpWindow, view *headless
 func TestSFTPDirectoryTreeIsOffByDefaultAndLoadsLocalChildrenOnExpand(t *testing.T) {
 	state, w, _, host, directory := dualSFTPFixture(t, 1)
 	view := host.windows[0].view
-	if state.sftpDirectoryTree || w.directoryTree[0].enabled || w.directoryTree[1].enabled {
+	if state.sftpDirectoryTree || w.testLocalTab().directoryTree.enabled || w.testRemoteTab().directoryTree.enabled {
 		t.Fatal("directory trees should be off by default")
 	}
 	childDirectory := filepath.Join(directory, "tree", "leaf-dir")
@@ -134,7 +134,7 @@ func TestSFTPDirectoryTreeIsOffByDefaultAndLoadsLocalChildrenOnExpand(t *testing
 		t.Fatal(err)
 	}
 	w.click(sftpWindowTreeToggle[0])
-	if !w.directoryTree[0].enabled || state.sftpDirectoryTree {
+	if !w.testLocalTab().directoryTree.enabled || state.sftpDirectoryTree {
 		t.Fatal("the window toggle did not stay local")
 	}
 	var treeNode *sftpTreeNode
@@ -145,7 +145,7 @@ func TestSFTPDirectoryTreeIsOffByDefaultAndLoadsLocalChildrenOnExpand(t *testing
 	if treeNode.loaded {
 		t.Fatal("a nested folder was read before its disclosure opened")
 	}
-	w.window.Invalidate()
+	w.owner.options.Invalidate()
 	if err := view.Driver().Pump(); err != nil {
 		t.Fatal(err)
 	}
@@ -154,7 +154,7 @@ func TestSFTPDirectoryTreeIsOffByDefaultAndLoadsLocalChildrenOnExpand(t *testing
 	if index < 0 {
 		t.Fatal("nested folder is missing from the visible tree")
 	}
-	if result := sftpTreeKey(t, w, gfx.KeyEvent{Target: w.directoryTree[0].tree.DisclosureID(index), Key: gfx.KeyEnter}); !result.Handled {
+	if result := sftpTreeKey(t, w, gfx.KeyEvent{Target: w.testLocalTab().directoryTree.tree.DisclosureID(index), Key: gfx.KeyEnter}); !result.Handled {
 		t.Fatal("keyboard activation of a tree disclosure was not handled")
 	}
 	waitDirectoryTree(t, state, w, view, func() bool {
@@ -178,7 +178,7 @@ func TestSFTPDirectoryTreeKeyboardNavigatesAndLoadsLocalChild(t *testing.T) {
 		branch = directoryTreeTestNode(window, true, filepath.Join(directory, "tree"))
 		return branch != nil && !branch.loading
 	})
-	window.window.Invalidate()
+	window.owner.options.Invalidate()
 	if err := view.Driver().Pump(); err != nil {
 		t.Fatal(err)
 	}
@@ -187,22 +187,22 @@ func TestSFTPDirectoryTreeKeyboardNavigatesAndLoadsLocalChild(t *testing.T) {
 	if branchIndex < 0 {
 		t.Fatal("directory is not in the visible tree")
 	}
-	if result := sftpTreeKey(t, window, gfx.KeyEvent{Target: window.directoryTree[0].tree.RowID(branchIndex), Key: gfx.KeyRight}); !result.Handled || !branch.expanded {
+	if result := sftpTreeKey(t, window, gfx.KeyEvent{Target: window.testLocalTab().directoryTree.tree.RowID(branchIndex), Key: gfx.KeyRight}); !result.Handled || !branch.expanded {
 		t.Fatal("Right did not expand the branch")
 	}
 	waitDirectoryTree(t, state, window, view, func() bool {
 		return branch.loaded && !branch.loading && directoryTreeIndex(window, true, childDirectory) >= 0
 	})
 	branchIndex = directoryTreeIndex(window, true, branch.path)
-	result := sftpTreeKey(t, window, gfx.KeyEvent{Target: window.directoryTree[0].tree.RowID(branchIndex), Key: gfx.KeyRight})
+	result := sftpTreeKey(t, window, gfx.KeyEvent{Target: window.testLocalTab().directoryTree.tree.RowID(branchIndex), Key: gfx.KeyRight})
 	childIndex := directoryTreeIndex(window, true, childDirectory)
 	if !result.Handled || result.Focus.IsZero() ||
-		!sameDirectoryTreeTestLocation(true, window.directoryTree[0].selectedPath, childDirectory) {
-		t.Fatalf("Right did not select the child: focus=%+v childIndex=%d selected=%q child=%q", result, childIndex, window.directoryTree[0].selectedPath, childDirectory)
+		!sameDirectoryTreeTestLocation(true, window.testLocalTab().directoryTree.selectedPath, childDirectory) {
+		t.Fatalf("Right did not select the child: focus=%+v childIndex=%d selected=%q child=%q", result, childIndex, window.testLocalTab().directoryTree.selectedPath, childDirectory)
 	}
 	result = sftpTreeKey(t, window, gfx.KeyEvent{Target: result.Focus, Key: gfx.KeyLeft})
 	if !result.Handled || result.Focus.IsZero() ||
-		!sameDirectoryTreePath(true, window.directoryTree[0].selectedPath, branch.path) {
+		!sameDirectoryTreePath(true, window.testLocalTab().directoryTree.selectedPath, branch.path) {
 		t.Fatalf("Left did not select the parent: %+v", result)
 	}
 	result = sftpTreeKey(t, window, gfx.KeyEvent{Target: result.Focus, Key: gfx.KeyLeft})
@@ -221,13 +221,13 @@ func TestSFTPDirectoryTreeLoadsRemoteChildrenOnlyWhenExpanded(t *testing.T) {
 	w.click(sftpWindowTreeToggle[1])
 	var docs *sftpTreeNode
 	waitDirectoryTree(t, state, w, view, func() bool {
-		docs = w.directoryTree[1].nodes[directoryTreePathKey(false, "/home/test/docs")]
+		docs = w.testRemoteTab().directoryTree.nodes[directoryTreePathKey(false, "/home/test/docs")]
 		return docs != nil
 	})
 	if docs.loaded || remote.readCount("/home/test/docs") != 0 {
 		t.Fatal("the remote tree read a nested folder before expansion")
 	}
-	w.window.Invalidate()
+	w.owner.options.Invalidate()
 	if err := view.Driver().Pump(); err != nil {
 		t.Fatal(err)
 	}
@@ -236,7 +236,7 @@ func TestSFTPDirectoryTreeLoadsRemoteChildrenOnlyWhenExpanded(t *testing.T) {
 	if index < 0 {
 		t.Fatal("remote folder is missing from the visible tree")
 	}
-	sftpTreeActivate(t, w, w.directoryTree[1].tree.DisclosureID(index))
+	sftpTreeActivate(t, w, w.testRemoteTab().directoryTree.tree.DisclosureID(index))
 	waitDirectoryTree(t, state, w, view, func() bool {
 		return docs.loaded && !docs.loading
 	})
@@ -264,24 +264,24 @@ func TestSFTPDirectoryTreeSettingAndProfileSyncPersist(t *testing.T) {
 
 func TestSFTPDirectoryTreeGlobalDefaultPreservesWindowOverrides(t *testing.T) {
 	_, w, _, _, _ := dualSFTPFixture(t, 1)
-	w.toggleDirectoryTree(true)
-	if !w.directoryTree[0].overridden || !w.directoryTree[0].enabled {
+	w.toggleDirectoryTree(0)
+	if !w.testLocalTab().directoryTree.overridden || !w.testLocalTab().directoryTree.enabled {
 		t.Fatal("the local window toggle was not recorded as an override")
 	}
 	w.setDirectoryTreeDefault(false)
-	if !w.directoryTree[0].enabled || w.directoryTree[1].enabled {
+	if !w.testLocalTab().directoryTree.enabled || w.testRemoteTab().directoryTree.enabled {
 		t.Fatal("the global default overwrote a local override or failed to update the inherited side")
 	}
-	w.toggleDirectoryTree(true)
+	w.toggleDirectoryTree(0)
 	w.setDirectoryTreeDefault(true)
-	if w.directoryTree[0].enabled || !w.directoryTree[1].enabled {
+	if w.testLocalTab().directoryTree.enabled || !w.testRemoteTab().directoryTree.enabled {
 		t.Fatal("a later global default overwrote the window's explicit disabled state")
 	}
 }
 
 func TestSFTPDirectoryTreeRefreshPrunesRemovedNodes(t *testing.T) {
 	_, w, _, _, _ := dualSFTPFixture(t, 1)
-	tree := &w.directoryTree[0]
+	tree := &w.testLocalTab().directoryTree
 	tree.enabled = true
 	root := &sftpTreeNode{path: t.TempDir(), name: "root", loaded: true, expanded: true}
 	removed := &sftpTreeNode{path: filepath.Join(root.path, "removed"), name: "removed", loaded: true, expanded: true}
@@ -309,7 +309,7 @@ func TestSFTPDirectoryTreeRefreshPrunesRemovedNodes(t *testing.T) {
 
 func TestSFTPDirectoryTreeRejectsLateLocalResultForRecreatedPath(t *testing.T) {
 	_, w, _, _, directory := dualSFTPFixture(t, 1)
-	tree := &w.directoryTree[0]
+	tree := &w.testLocalTab().directoryTree
 	tree.enabled = true
 	tree.generation = 9
 	root := &sftpTreeNode{path: directory, name: "root", loaded: true, expanded: true}
@@ -340,7 +340,7 @@ func TestSFTPDirectoryTreeRejectsLateLocalResultForRecreatedPath(t *testing.T) {
 
 func TestSFTPDirectoryTreeDisableClearsCache(t *testing.T) {
 	_, w, _, _, _ := dualSFTPFixture(t, 1)
-	tree := &w.directoryTree[0]
+	tree := &w.testLocalTab().directoryTree
 	tree.enabled = true
 	tree.rootPath = "/cached"
 	tree.roots = []*sftpTreeNode{{path: "/cached"}}
@@ -348,7 +348,7 @@ func TestSFTPDirectoryTreeDisableClearsCache(t *testing.T) {
 	tree.requests = map[uint64]string{1: "/cached"}
 	tree.selectedPath = "/cached"
 	tree.visible = []sftpTreeVisibleRow{{node: tree.roots[0]}}
-	w.toggleDirectoryTree(true)
+	w.toggleDirectoryTree(0)
 	if tree.enabled || tree.rootPath != "" || tree.roots != nil || tree.nodes != nil ||
 		tree.requests != nil || tree.selectedPath != "" || tree.visible != nil {
 		t.Fatal("disabling the tree retained stale cache or selection state")
@@ -398,7 +398,7 @@ func TestSFTPDirectoryTreeWidthKeepsFileListUsable(t *testing.T) {
 
 func TestSFTPDirectoryTreeIndentsByDisplayDepth(t *testing.T) {
 	w := &sftpWindow{}
-	tree := &w.directoryTree[0]
+	tree := &w.testLocalTab().directoryTree
 	tree.visible = []sftpTreeVisibleRow{{node: &sftpTreeNode{key: 1, name: "deep"}, depth: 12}}
 	w.initDirectoryTreeState(0)
 	tree.contentWidth = sftpDirectoryTreeIndent*4 + directoryTreeLabelReserve
@@ -417,7 +417,7 @@ func TestSFTPDirectoryTreeIndentsByDisplayDepth(t *testing.T) {
 
 func TestSFTPDirectoryTreeBackgroundLoadKeepsUserSelection(t *testing.T) {
 	_, w, _, _, _ := dualSFTPFixture(t, 1)
-	tree := &w.directoryTree[1]
+	tree := &w.testRemoteTab().directoryTree
 	tree.enabled = true
 	tree.rootPath = "/"
 	root := &sftpTreeNode{path: "/", name: "/", loaded: true, expanded: true}
@@ -456,6 +456,6 @@ func TestSFTPRemoteOnlyLocationProfileDisablesBrowseSync(t *testing.T) {
 		t.Fatal("remote-only profile retained synchronization state")
 	}
 	dualWait(t, state, w, view, func() bool {
-		return !w.navigationBusy() && w.view.path == "/home/test/docs"
+		return !w.navigationBusy() && fixtureTabView(w).path == "/home/test/docs"
 	})
 }

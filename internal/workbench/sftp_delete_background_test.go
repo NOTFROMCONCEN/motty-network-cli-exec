@@ -3,6 +3,7 @@ package workbench
 import (
 	"fmt"
 	"os"
+	"path/filepath"
 	"testing"
 	"time"
 
@@ -380,7 +381,7 @@ func TestSFTPRemoteDeleteSettlesWhenSudoReplacesTheWorker(t *testing.T) {
 // it runs (review on #2306).
 func TestSFTPWindowReconnectSettlesARunningDeletion(t *testing.T) {
 	state, source, w, remote, _ := openSFTPTabFixture(t)
-	view := w.view
+	view := fixtureTabView(w)
 	view.local = false
 	index := sftpRowIndexOrNegative(view, "docs")
 	if index < 0 {
@@ -420,4 +421,41 @@ func TestSFTPWindowReconnectSettlesARunningDeletion(t *testing.T) {
 		t.Fatalf("a new deletion is refused after the reconnect: dialog %v", view.dialog)
 	}
 	state.closeSFTPDialog(view)
+}
+
+// openSFTPTabFixture opens the workspace for the fixture session and settles
+// it on a remote listing plus a local tab, as the old file-tab fixture did.
+func openSFTPTabFixture(t *testing.T) (*State, *Session, *sftpWindow, *workbenchSFTPRemote, string) {
+	t.Helper()
+	state, source, _, remote := openTestSFTP(t)
+	state.openSFTPWindow(source)
+	w := state.sftpWorkspace
+	if w == nil {
+		t.Fatal("no sftp workspace")
+	}
+	waitSFTPTab(t, state, w, func() bool { return !w.testRemoteView().busy && len(w.testRemoteView().rows) == 2 })
+
+	localDir := t.TempDir()
+	localFile := filepath.Join(localDir, "local.yml")
+	if err := os.WriteFile(localFile, []byte("name: local\n"), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	w.navigate(true, localDir)
+	waitSFTPTab(t, state, w, func() bool {
+		return !w.testLocalView().busy && w.testLocalView().lfolder.path == localDir && len(w.testLocalView().lfolder.rows) == 1
+	})
+	return state, source, w, remote, localDir
+}
+
+func waitSFTPTab(t *testing.T, state *State, w *sftpWindow, ready func() bool) {
+	t.Helper()
+	deadline := time.Now().Add(4 * time.Second)
+	for time.Now().Before(deadline) {
+		state.Wake()
+		if ready() {
+			return
+		}
+		time.Sleep(time.Millisecond)
+	}
+	t.Fatal("file tab did not settle")
 }

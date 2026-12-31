@@ -180,23 +180,23 @@ func TestDetachedMoveDialogBrowsesFolders(t *testing.T) {
 	sftpPickerFixtureRemote(t, remote)
 
 	w.refresh(false)
-	dualWait(t, state, w, preview, func() bool { return !w.view.busy && len(w.view.rows) == 4 })
-	w.view.sftpFolder.selectRow(sftpRowIndex(t, w.view, "notes.txt"), 0)
+	dualWait(t, state, w, preview, func() bool { return !fixtureTabView(w).busy && len(fixtureTabView(w).rows) == 4 })
+	fixtureTabView(w).sftpFolder.selectRow(sftpRowIndex(t, fixtureTabView(w), "notes.txt"), 0)
 	w.selectionChanged(false)
-	w.fileAction(false, hitSFTPMove)
-	if w.view.dialog != sftpDialogMove {
-		t.Fatalf("detached move dialog = %d", w.view.dialog)
+	w.fileAction(w.activeSide, hitSFTPMove)
+	if fixtureTabView(w).dialog != sftpDialogMove {
+		t.Fatalf("detached move dialog = %d", fixtureTabView(w).dialog)
 	}
 	w.click(hitSFTPFolderBrowse)
-	if w.view.dialog != sftpDialogPickFolder {
-		t.Fatalf("detached Browse left the dialog at %d", w.view.dialog)
+	if fixtureTabView(w).dialog != sftpDialogPickFolder {
+		t.Fatalf("detached Browse left the dialog at %d", fixtureTabView(w).dialog)
 	}
 	dualWait(t, state, w, preview, func() bool {
-		return w.view.dialog == sftpDialogPickFolder && !w.view.picker.loading && len(w.view.picker.rows) == 2
+		return fixtureTabView(w).dialog == sftpDialogPickFolder && !fixtureTabView(w).picker.loading && len(fixtureTabView(w).picker.rows) == 2
 	})
-	assertSFTPPickerNames(t, w.view, ".config", "docs")
+	assertSFTPPickerNames(t, fixtureTabView(w), ".config", "docs")
 	w.click(hitSFTPDialogCancel)
-	if w.view.dialog != sftpDialogMove {
-		t.Fatalf("detached cancel left the dialog at %d", w.view.dialog)
+	if fixtureTabView(w).dialog != sftpDialogMove {
+		t.Fatalf("detached cancel left the dialog at %d", fixtureTabView(w).dialog)
 	}
 }

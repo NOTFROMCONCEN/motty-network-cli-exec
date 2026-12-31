@@ -75,10 +75,7 @@ func TestTransferConflictQuickDialogUploadsAcrossSurfaces(t *testing.T) {
 					browser = session.files
 				} else {
 					state, _, window, remote, _ = openSFTPTabFixture(t)
-					browser = window.view
-					if surface == "window" {
-						state.activeSFTPTab = 0
-					}
+					browser = window.testRemoteView()
 				}
 				state.setLanguage(language)
 				if language == i18n.Chinese {
@@ -109,7 +106,8 @@ func TestTransferConflictQuickDialogUploadsAcrossSurfaces(t *testing.T) {
 				config := state.WindowConfig(app.Config{Width: 560, Height: 640, Tree: Tree(), Paint: state.Paint,
 					OnPointer: state.Pointer, OnKey: state.Key, OnScroll: state.Scroll})
 				if surface == "window" {
-					config = window.config()
+					config = state.WindowConfig(app.Config{Width: 1100, Height: 720, Tree: Tree(), Paint: state.Paint,
+						OnPointer: state.Pointer, OnKey: state.Key, OnScroll: state.Scroll, TextInput: state.SFTPTabInput})
 				}
 				view, err := headless.Open(config, nil, headless.Options{Scale: 1})
 				if err != nil {

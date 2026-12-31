@@ -21,7 +21,7 @@ import (
 func TestSFTPSingleFolderFavoritesAndPairsAreKeptTogetherAndSurviveRestart(t *testing.T) {
 	state, w, _, host, dir := dualSFTPFixture(t, 1)
 	view := host.windows[0].view
-	w.session.host.CatalogID = "favorite-host"
+	fixtureTab(w).session.host.CatalogID = "favorite-host"
 	state.sftpBookmarks = []sftpBookmark{
 		{host: "favorite-host", name: "project-a", local: filepath.Join(dir, "a"), path: "/srv/a"},
 		{host: "favorite-host", name: "project-b", local: filepath.Join(dir, "tree"), path: "/srv/b"},
@@ -30,12 +30,12 @@ func TestSFTPSingleFolderFavoritesAndPairsAreKeptTogetherAndSurviveRestart(t *te
 	// Neither pane's folder is kept yet: each star opens a new favorite, saved
 	// for its own side.
 	pressFavoriteStar(t, w, view, true)
-	if w.view.bookmark.editing || !w.view.bookmark.local {
+	if fixtureTabView(w).bookmark.editing || !fixtureTabView(w).bookmark.local {
 		t.Fatal("this computer's star did not open a new favorite of its folder")
 	}
 	w.click(hitSFTPBookmarkSave)
 	pressFavoriteStar(t, w, view, false)
-	if w.view.bookmark.editing || w.view.bookmark.local {
+	if fixtureTabView(w).bookmark.editing || fixtureTabView(w).bookmark.local {
 		t.Fatal("the server's star did not open a new favorite of its folder")
 	}
 	w.click(hitSFTPBookmarkSave)
@@ -91,14 +91,14 @@ func TestSFTPSingleFolderFavoritesAndPairsAreKeptTogetherAndSurviveRestart(t *te
 	// Each star opens the favorite of its pane's folder, where Remove forgets
 	// it and nothing else.
 	pressFavoriteStar(t, w, view, false)
-	if !w.view.bookmark.editing || w.view.bookmark.original != state.sftpBookmarks[2] {
-		t.Fatalf("the server's star did not open the folder's favorite: %+v", w.view.bookmark.original)
+	if !fixtureTabView(w).bookmark.editing || fixtureTabView(w).bookmark.original != state.sftpBookmarks[2] {
+		t.Fatalf("the server's star did not open the folder's favorite: %+v", fixtureTabView(w).bookmark.original)
 	}
 	w.click(hitSFTPBookmarkRemove)
 	pressFavoriteStar(t, w, view, true)
-	if !w.view.bookmark.editing || w.view.bookmark.kept || w.view.bookmark.originalLocal != dir {
+	if !fixtureTabView(w).bookmark.editing || fixtureTabView(w).bookmark.kept || fixtureTabView(w).bookmark.originalLocal != dir {
 		t.Fatalf("this computer's star did not open the folder's favorite: editing=%v kept=%v original=%q",
-			w.view.bookmark.editing, w.view.bookmark.kept, w.view.bookmark.originalLocal)
+			fixtureTabView(w).bookmark.editing, fixtureTabView(w).bookmark.kept, fixtureTabView(w).bookmark.originalLocal)
 	}
 	w.click(hitSFTPBookmarkRemove)
 	if len(state.sftpBookmarks) != 2 || len(state.sftpLocalBookmarks) != 0 || w.directoryFavorite(true) || w.directoryFavorite(false) {
@@ -107,7 +107,7 @@ func TestSFTPSingleFolderFavoritesAndPairsAreKeptTogetherAndSurviveRestart(t *te
 	// The lists offer the pairs as the favorites they are, by their names.
 	for _, local := range []bool{false, true} {
 		w.openDirectoryPlaces(local)
-		w.window.Invalidate()
+		w.owner.options.Invalidate()
 		if err := view.Driver().Pump(); err != nil {
 			t.Fatal(err)
 		}
@@ -143,14 +143,14 @@ func TestSFTPLocalPlacesNavigationAndMissingFavoritesUseGlobalNotices(t *testing
 	dualText(t, view, state.messages.SFTPWindow.DirectoryFavorites)
 	dualClickMenuLabel(t, view, dir)
 	dualWait(t, state, w, view, func() bool { return !w.navigationBusy() })
-	if w.view.lfolder.path != dir || w.view.path != "/home/test" || w.view.bookmarksOpen {
+	if fixtureTabView(w).lfolder.path != dir || fixtureTabView(w).path != "/home/test" || fixtureTabView(w).bookmarksOpen {
 		t.Fatal("local favorite did not navigate only its own pane")
 	}
 	missing := filepath.Join(dir, "missing-directory")
 	state.sftpLocalBookmarks = append(state.sftpLocalBookmarks, missing)
 	dualClickID(t, view, hitSFTPLocalPlaces)
 	dualClickMenuLabel(t, view, missing)
-	if w.view.lfolder.path != dir || len(w.notices.items) == 0 || w.view.errorText != "" {
+	if fixtureTabView(w).lfolder.path != dir || len(w.notices.items) == 0 || fixtureTabView(w).errorText != "" {
 		t.Fatal("missing local favorite did not preserve its pane and show a global notice")
 	}
 	if _, err := os.Stat(missing); !os.IsNotExist(err) {
@@ -160,16 +160,16 @@ func TestSFTPLocalPlacesNavigationAndMissingFavoritesUseGlobalNotices(t *testing
 	w.toggleBrowseSync()
 	outside := t.TempDir()
 	w.openDirectoryPlaces(true)
-	w.view.places.locations = []sftpLocalPlace{{kind: localPlaceDocuments, path: outside}}
-	w.window.Invalidate()
+	fixtureTabView(w).places.locations = []sftpLocalPlace{{kind: localPlaceDocuments, path: outside}}
+	w.owner.options.Invalidate()
 	view.Driver().Pump()
 	view.Rest()
 	dualClickMenuLabel(t, view, state.messages.SFTPWindow.LocalDocuments)
 	dualWait(t, state, w, view, func() bool { return !w.navigationBusy() })
-	if w.browse.enabled || w.view.lfolder.path != outside || w.view.path != "/home/test" || len(w.notices.items) == 0 {
+	if w.browse.enabled || fixtureTabView(w).lfolder.path != outside || fixtureTabView(w).path != "/home/test" || len(w.notices.items) == 0 {
 		t.Fatal("jumping outside a paired root did not pause synchronization")
 	}
-	if len(w.view.worker.Transfers(nil)) != 0 {
+	if len(fixtureTabView(w).worker.Transfers(nil)) != 0 {
 		t.Fatal("favorite or quick-place navigation queued transfers")
 	}
 }
@@ -187,7 +187,7 @@ func TestSFTPLocalPlacesLayoutAtDifferentScales(t *testing.T) {
 			} else {
 				state.setAppearance(appearanceDark)
 			}
-			w.window.Invalidate()
+			w.owner.options.Invalidate()
 			view.Driver().Pump()
 			view.Rest()
 			dualClickID(t, view, hitSFTPLocalPlaces)
@@ -216,7 +216,7 @@ func TestSFTPLocalPlacesLayoutAtDifferentScales(t *testing.T) {
 			if err := view.Keys("escape"); err != nil {
 				t.Fatal(err)
 			}
-			if w.view.bookmarksOpen || !w.directoryFavorite(true) || w.view.lfolder.path != dir {
+			if fixtureTabView(w).bookmarksOpen || !w.directoryFavorite(true) || fixtureTabView(w).lfolder.path != dir {
 				t.Fatal("Escape changed a favorite or directory")
 			}
 		}

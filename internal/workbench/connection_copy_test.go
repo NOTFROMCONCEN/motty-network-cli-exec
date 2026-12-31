@@ -514,6 +514,10 @@ func (k *countingDeniedKeystore) Load(service, account string) ([]byte, error) {
 	return k.mem.Load(service, account)
 }
 
+func (k *countingDeniedKeystore) LoadIfUnlocked(service, account string) ([]byte, error) {
+	return k.mem.Load(service, account)
+}
+
 func (k *countingDeniedKeystore) Store(service, account string, secret []byte) error {
 	return k.mem.Store(service, account, secret)
 }

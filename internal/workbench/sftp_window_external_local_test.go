@@ -31,10 +31,10 @@ func TestSFTPWindowLocalEditorUsesOriginalPathAndGlobalErrors(t *testing.T) {
 				t.Fatal(err)
 			}
 			dualClickMenuLabel(t, view, w.windowMenuRowLabel(sftpWindowMenuActions.At(sftpWindowActionIndex(hitSFTPEditExternal))))
-			if opened != filepath.Join(root, "中文上传.yml") || len(state.edits.list) != 0 || state.edits.opening.active || len(w.view.worker.Transfers(nil)) != 0 {
+			if opened != filepath.Join(root, "中文上传.yml") || len(state.edits.list) != 0 || state.edits.opening.active || len(fixtureTabView(w).worker.Transfers(nil)) != 0 {
 				t.Fatal("dual-pane local edit started remote editing or opened a copy")
 			}
-			if fail && (w.view.errorText != "" || len(w.notices.items) != 1 || w.notices.items[0].kind != components.ToastError) {
+			if fail && (fixtureTabView(w).errorText != "" || len(w.notices.items) != 1 || w.notices.items[0].kind != components.ToastError) {
 				t.Fatal("dual-pane editor failure did not appear in its window's global notices")
 			}
 		})
@@ -43,15 +43,15 @@ func TestSFTPWindowLocalEditorUsesOriginalPathAndGlobalErrors(t *testing.T) {
 
 func TestSFTPWindowSpecialLocalFileHasNoEditorAction(t *testing.T) {
 	_, w, _, _, _ := dualSFTPFixture(t, 1)
-	for i := range w.view.lfolder.rows {
-		row := &w.view.lfolder.rows[i]
+	for i := range fixtureTabView(w).lfolder.rows {
+		row := &fixtureTabView(w).lfolder.rows[i]
 		row.selected = row.entry.Name == "中文上传.yml"
 		if row.selected {
 			row.entry.Mode = os.ModeNamedPipe | 0o600
 		}
 	}
 	w.selectionChanged(true)
-	for _, action := range w.selectionActions(true) {
+	for _, action := range w.selectionActions(w.activeSide) {
 		if sftpWindowActionIDs[action.index] == hitSFTPEditExternal {
 			t.Fatal("a special local file exposed the external editor action")
 		}

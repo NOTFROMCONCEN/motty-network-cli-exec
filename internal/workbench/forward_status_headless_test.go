@@ -4,6 +4,7 @@ package workbench
 
 import (
 	"fmt"
+	"github.com/vivaui/viva/app"
 	"os"
 	"path/filepath"
 	"testing"
@@ -118,4 +119,12 @@ func TestForwardStatusBadges(t *testing.T) {
 			}
 		})
 	}
+}
+func textBoundsFromSnapshot(snapshot app.Snapshot, value string) (gfx.Rect, bool) {
+	for _, text := range snapshot.Texts {
+		if text.Value == value {
+			return text.Bounds, true
+		}
+	}
+	return gfx.Rect{}, false
 }

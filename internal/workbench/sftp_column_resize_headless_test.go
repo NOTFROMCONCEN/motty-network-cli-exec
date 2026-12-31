@@ -208,7 +208,7 @@ func TestSFTPTruncatedNameTooltipWithoutResizableColumns(t *testing.T) {
 		workbenchFileInfo{name: long, size: 1, mode: 0o644, when: time.Unix(1_700_000_300, 0)})
 	remote.mu.Unlock()
 	w.navigate(false, "/home/test")
-	dualWait(t, state, w, host.windows[0].view, func() bool { return len(w.view.rows) == 3 })
+	dualWait(t, state, w, host.windows[0].view, func() bool { return len(fixtureTabView(w).rows) == 3 })
 	state.sftpColumns.setEnabled(sftpColumnModified, false)
 	w.invalidate()
 	view := host.windows[0].view

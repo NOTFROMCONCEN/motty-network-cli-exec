@@ -6,11 +6,13 @@ import (
 	"fmt"
 	"runtime"
 	"testing"
+	"time"
 
 	"github.com/vivaui/viva/app"
 	"github.com/vivaui/viva/gfx"
 	"github.com/vivaui/viva/headless"
 	"github.com/vivaui/viva/keymap"
+	"motty/internal/cmdhistory"
 )
 
 // Exercise OnShortcut before OnKey: with the default bindings, Right accepts
@@ -195,4 +197,38 @@ func TestControlFInlineSuggestionKeepsOtherInputOwners(t *testing.T) {
 			}
 		})
 	}
+}
+
+// ghostWorld is a history world whose host already has some commands.
+func ghostWorld(t *testing.T, commands ...string) *historyWorld {
+	t.Helper()
+	h := newHistoryWorld(t, true)
+	// Inline suggestions are the subject here; the automatic list has its own
+	// tests.
+	h.state.history.suggestOff, h.state.history.inlineOff = false, false
+	store := h.state.historyStore()
+	key := historyKey(&h.state.sessions[0])
+	base := time.Now()
+	for index, command := range commands {
+		if err := store.Record(key, command, base.Add(time.Duration(index)*time.Second)); err != nil {
+			t.Fatal(err)
+		}
+	}
+	entries, err := store.List(key)
+	if err != nil {
+		t.Fatal(err)
+	}
+	// Seed the fixture's prepared cache; real windows fill it off the UI thread.
+	h.state.forgetCompletionHistory()
+	h.state.history.ghost = map[string][]cmdhistory.Entry{key: entries}
+
+	return h
+}
+
+func (h *historyWorld) ghost() (string, bool) { return h.state.commandGhost(&h.state.sessions[0]) }
+
+func (h *historyWorld) key(event gfx.KeyEvent) {
+	event.Target = terminalTestHit(h.state, &h.state.sessions[0])
+	h.state.Key(event)
+	h.state.Wake()
 }

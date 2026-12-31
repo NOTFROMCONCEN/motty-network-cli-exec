@@ -63,17 +63,17 @@ func TestSFTPReturnToRootKeepsDirectoryTreeStableDuringPrefetchRefresh(t *testin
 	state, w, remote, host, _ := dualSFTPFixture(t, 1)
 	when := time.Unix(1_700_000_000, 0)
 	setupLinuxRootFixture(t, remote, when)
-	w.enableDirectoryTree(1, w.view.path)
+	w.enableDirectoryTree(1, fixtureTabView(w).path)
 	waitDirectoryTree(t, state, w, host.windows[0].view, func() bool {
 		root := directoryTreeTestNode(w, false, "/")
-		return root != nil && root.loaded && directoryTreeTestNode(w, false, "/bin") != nil && len(w.directoryTree[1].requests) == 0
+		return root != nil && root.loaded && directoryTreeTestNode(w, false, "/bin") != nil && len(w.testRemoteTab().directoryTree.requests) == 0
 	})
 
 	// Open "/" so it is shown and cached with resolved folder links.
 	w.navigate(false, "/")
 	waitDirectoryTree(t, state, w, host.windows[0].view, func() bool {
-		return !w.view.busy && w.view.path == "/" && len(w.view.rows) == 8 &&
-			w.view.rows[0].entry.Name == "bin" && w.view.rows[0].entry.LinkDir
+		return !fixtureTabView(w).busy && fixtureTabView(w).path == "/" && len(fixtureTabView(w).rows) == 8 &&
+			fixtureTabView(w).rows[0].entry.Name == "bin" && fixtureTabView(w).rows[0].entry.LinkDir
 	})
 	wantTree := "bin,boot,etc,home,lib,run,sbin,usr"
 	root := directoryTreeTestNode(w, false, "/")
@@ -85,7 +85,7 @@ func TestSFTPReturnToRootKeepsDirectoryTreeStableDuringPrefetchRefresh(t *testin
 	// Enter a folder from root, then slow link resolution before returning to root.
 	w.navigate(false, "/etc")
 	waitDirectoryTree(t, state, w, host.windows[0].view, func() bool {
-		return !w.view.busy && w.view.path == "/etc" && len(w.view.prefetching) == 0
+		return !fixtureTabView(w).busy && fixtureTabView(w).path == "/etc" && len(fixtureTabView(w).prefetching) == 0
 	})
 	remote.mu.Lock()
 	remote.linkDelay = 25 * time.Millisecond
@@ -93,8 +93,8 @@ func TestSFTPReturnToRootKeepsDirectoryTreeStableDuringPrefetchRefresh(t *testin
 
 	beforeReads := remote.readCount("/")
 	w.navigate(false, "/")
-	if w.view.path != "/" {
-		t.Fatalf("return to cached root left path at %q", w.view.path)
+	if fixtureTabView(w).path != "/" {
+		t.Fatalf("return to cached root left path at %q", fixtureTabView(w).path)
 	}
 
 	deadline := time.Now().Add(4 * time.Second)
@@ -109,13 +109,13 @@ func TestSFTPReturnToRootKeepsDirectoryTreeStableDuringPrefetchRefresh(t *testin
 		if directoryTreeTestNode(w, false, "/bin") != binNode {
 			t.Fatal("returning to root replaced the /bin directory tree node")
 		}
-		if remote.readCount("/") > beforeReads && len(w.view.prefetching) == 0 {
+		if remote.readCount("/") > beforeReads && len(fixtureTabView(w).prefetching) == 0 {
 			break
 		}
 		time.Sleep(time.Millisecond)
 	}
-	if remote.readCount("/") <= beforeReads || len(w.view.prefetching) != 0 {
-		t.Fatalf("background refresh did not complete: reads=%d->%d prefetching=%v", beforeReads, remote.readCount("/"), w.view.prefetching)
+	if remote.readCount("/") <= beforeReads || len(fixtureTabView(w).prefetching) != 0 {
+		t.Fatalf("background refresh did not complete: reads=%d->%d prefetching=%v", beforeReads, remote.readCount("/"), fixtureTabView(w).prefetching)
 	}
 }
 
@@ -243,7 +243,7 @@ func TestSFTPReturnToRootWithReverseSyncDoesNotDoubleRefresh(t *testing.T) {
 
 func TestSFTPDirectoryTreeRefreshKeepsExpandedSymlinkBranch(t *testing.T) {
 	_, w, _, _, _ := dualSFTPFixture(t, 1)
-	tree := &w.directoryTree[1]
+	tree := &w.testRemoteTab().directoryTree
 	tree.enabled = true
 	tree.rootPath = "/"
 	root := &sftpTreeNode{path: "/", name: "/", loaded: true, expanded: true}

@@ -14,7 +14,6 @@ import (
 	"github.com/vivaui/viva/gfx"
 	"motty/internal/ai/agent"
 	"motty/internal/ai/attach"
-	"motty/internal/ai/gate"
 	"motty/internal/ai/llm"
 	"motty/internal/ai/store"
 	"motty/internal/ai/tools"
@@ -562,10 +561,10 @@ func TestAHistoryWriteFailureDoesNotAppendLaterMessages(t *testing.T) {
 		t.Fatal(err)
 	}
 	state.ai.conv = conversation.ID
-	state.aiPersist([]llm.Message{
+	state.aiPersist(&aiRun{}, []llm.Message{
 		{Role: llm.RoleUser, Text: strings.Repeat("x", store.MaxTextBytes+1)},
 		{Role: llm.RoleAssistant, Text: "must not be stored"},
-	}, gate.SessionInfo{}, nil, "", nil)
+	})
 	if !strings.Contains(state.ai.notice, strings.TrimSuffix(state.messages.AIPanel.HistorySaveFailedFmt, "%s")) {
 		t.Fatalf("notice = %q", state.ai.notice)
 	}

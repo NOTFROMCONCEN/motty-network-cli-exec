@@ -18,15 +18,6 @@ func selectRemoteToolsRow(state *State, index int) {
 	}
 }
 
-func selectRemoteToolsWindowRow(w *remoteToolsWindow, index int) {
-	if index >= 0 && index < len(w.ui.remote.rows) {
-		w.ui.remote.selected = w.ui.remote.rows[index].key
-	}
-	if w.ui.remote.processDetails.open {
-		w.act(hitRemoteProcessDetailsDismiss)
-	}
-}
-
 func TestProcessRowDoubleClickOpensDetailsAndEscapeReturnsToTheList(t *testing.T) {
 	state, _, _ := openRemoteToolsDialog(t)
 	process := state.remote.procs[0]

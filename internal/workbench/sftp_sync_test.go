@@ -20,9 +20,11 @@ func TestFolderFollowMovesADetachedFileWindow(t *testing.T) {
 	// true until the user picks the remote side. The folder must still move.
 	windowView := &sftpView{worker: session.files.worker, local: true}
 	windowView.remember("/home/test/docs", []sftpclient.Entry{{Name: "docs", Mode: 0o755}})
-	window := &sftpWindow{owner: state, session: *session, view: windowView}
-	windowView.detached = window
-	state.sftpWindows = map[uint32]*sftpWindow{session.ID: window}
+	w := &sftpWindow{owner: state}
+	tab := &sftpPaneTab{owner: w, kind: sftpPaneLocal, session: *session, view: windowView}
+	w.panes[0] = sftpWorkspacePane{mode: sftpPaneTabs, tabs: []*sftpPaneTab{tab}}
+	w.activeSide = 0
+	state.sftpWorkspace = w
 	session.files = nil
 	if !state.followSFTPViews(session, "/home/test/docs") {
 		t.Fatal("the detached file window was not offered the folder")
@@ -40,9 +42,11 @@ func TestFolderFollowKeepsTheReportWhileAWindowIsBusy(t *testing.T) {
 	docked.remember("/home/test/docs", []sftpclient.Entry{{Name: "docs", Mode: 0o755}})
 	docked.path = "/home/test/docs"
 	windowView := &sftpView{worker: session.files.worker, busy: true}
-	window := &sftpWindow{owner: state, session: *session, view: windowView}
-	windowView.detached = window
-	state.sftpWindows = map[uint32]*sftpWindow{session.ID: window}
+	w := &sftpWindow{owner: state}
+	tab := &sftpPaneTab{owner: w, kind: sftpPaneLocal, session: *session, view: windowView}
+	w.panes[0] = sftpWorkspacePane{mode: sftpPaneTabs, tabs: []*sftpPaneTab{tab}}
+	w.activeSide = 0
+	state.sftpWorkspace = w
 	if state.followSFTPViews(session, "/home/test/docs") {
 		t.Fatal("a busy window dropped the report")
 	}
@@ -77,9 +81,11 @@ func TestFolderFollowSettlesTheReportWhileTheUserEditsAWindowPath(t *testing.T) 
 	windowView := &sftpView{worker: session.files.worker}
 	windowView.remember("/home/test", []sftpclient.Entry{{Name: "test", Mode: 0o755}})
 	windowView.pathEditing = true
-	window := &sftpWindow{owner: state, session: *session, view: windowView}
-	windowView.detached = window
-	state.sftpWindows = map[uint32]*sftpWindow{session.ID: window}
+	w := &sftpWindow{owner: state}
+	tab := &sftpPaneTab{owner: w, kind: sftpPaneLocal, session: *session, view: windowView}
+	w.panes[0] = sftpWorkspacePane{mode: sftpPaneTabs, tabs: []*sftpPaneTab{tab}}
+	w.activeSide = 0
+	state.sftpWorkspace = w
 	session.files = nil
 	if state.followSFTPViews(session, "/home/test/docs") {
 		t.Fatal("a panel the user is editing took the folder")
@@ -100,15 +106,17 @@ func TestFolderFollowKeepsTheReportWhileAWindowDrags(t *testing.T) {
 	state, session, _, _ := openTestSFTP(t)
 	windowView := &sftpView{worker: session.files.worker}
 	windowView.remember("/home/test/docs", []sftpclient.Entry{{Name: "docs", Mode: 0o755}})
-	window := &sftpWindow{owner: state, session: *session, view: windowView}
-	windowView.detached = window
-	window.drag = sftpWindowDrag{armed: true}
-	state.sftpWindows = map[uint32]*sftpWindow{session.ID: window}
+	w := &sftpWindow{owner: state}
+	tab := &sftpPaneTab{owner: w, kind: sftpPaneLocal, session: *session, view: windowView}
+	w.panes[0] = sftpWorkspacePane{mode: sftpPaneTabs, tabs: []*sftpPaneTab{tab}}
+	w.activeSide = 0
+	state.sftpWorkspace = w
+	w.drag = sftpWindowDrag{armed: true}
 	session.files = nil
 	if state.followSFTPViews(session, "/home/test/docs") {
 		t.Fatal("a drag released the report")
 	}
-	window.drag = sftpWindowDrag{}
+	w.drag = sftpWindowDrag{}
 	if !state.followSFTPViews(session, "/home/test/docs") {
 		t.Fatal("the report was dropped after the drag")
 	}
@@ -123,15 +131,17 @@ func TestFolderFollowKeepsTheReportWhileAFileIsDraggedOverTheWindow(t *testing.T
 	state, session, _, _ := openTestSFTP(t)
 	windowView := &sftpView{worker: session.files.worker}
 	windowView.remember("/home/test/docs", []sftpclient.Entry{{Name: "docs", Mode: 0o755}})
-	window := &sftpWindow{owner: state, session: *session, view: windowView}
-	windowView.detached = window
-	window.foreign = sftpForeignDrag{active: true, target: "/home/test/docs"}
-	state.sftpWindows = map[uint32]*sftpWindow{session.ID: window}
+	w := &sftpWindow{owner: state}
+	tab := &sftpPaneTab{owner: w, kind: sftpPaneLocal, session: *session, view: windowView}
+	w.panes[0] = sftpWorkspacePane{mode: sftpPaneTabs, tabs: []*sftpPaneTab{tab}}
+	w.activeSide = 0
+	state.sftpWorkspace = w
+	w.foreign = sftpForeignDrag{active: true, target: "/home/test/docs"}
 	session.files = nil
 	if state.followSFTPViews(session, "/home/test/docs") {
 		t.Fatal("a hovered drop released the report")
 	}
-	window.foreign = sftpForeignDrag{}
+	w.foreign = sftpForeignDrag{}
 	if !state.followSFTPViews(session, "/home/test/docs") {
 		t.Fatal("the report was dropped after the drop")
 	}
@@ -144,9 +154,11 @@ func TestFolderFollowWaitsWhileTheLocalPanePathIsBeingEdited(t *testing.T) {
 	windowView := &sftpView{worker: session.files.worker, local: true}
 	windowView.remember("/srv/proj", []sftpclient.Entry{{Name: "proj", Mode: 0o755}})
 	windowView.lfolder.pathEditing = true
-	window := &sftpWindow{owner: state, session: *session, view: windowView}
-	windowView.detached = window
-	state.sftpWindows = map[uint32]*sftpWindow{session.ID: window}
+	w := &sftpWindow{owner: state}
+	tab := &sftpPaneTab{owner: w, kind: sftpPaneLocal, session: *session, view: windowView}
+	w.panes[0] = sftpWorkspacePane{mode: sftpPaneTabs, tabs: []*sftpPaneTab{tab}}
+	w.activeSide = 0
+	state.sftpWorkspace = w
 	session.files = nil
 	if state.followSFTPViews(session, "/srv/proj/sub") {
 		t.Fatal("a path being edited in the local pane took the folder")
@@ -185,20 +197,22 @@ func TestFolderFollowKeepsADetachedWindowsPairedPanesInStep(t *testing.T) {
 	windowView := &sftpView{worker: session.files.worker}
 	windowView.remember("/srv/proj", []sftpclient.Entry{{Name: "proj", Mode: 0o755}})
 	windowView.lfolder.path = "/home/u/proj"
-	window := &sftpWindow{owner: state, session: *session, view: windowView}
-	windowView.detached = window
-	window.browse.enabled = true
-	window.browse.roots = [2]string{"/home/u/proj", "/srv/proj"}
-	state.sftpWindows = map[uint32]*sftpWindow{session.ID: window}
+	w := &sftpWindow{owner: state}
+	tab := &sftpPaneTab{owner: w, kind: sftpPaneLocal, session: *session, view: windowView}
+	w.panes[0] = sftpWorkspacePane{mode: sftpPaneTabs, tabs: []*sftpPaneTab{tab}}
+	w.activeSide = 0
+	state.sftpWorkspace = w
+	w.browse.enabled = true
+	w.browse.roots = [2]string{"/home/u/proj", "/srv/proj"}
 	session.files = nil
 	if !state.followSFTPViews(session, "/srv/proj/sub") {
 		t.Fatal("the detached window did not take the folder")
 	}
-	if window.browse.pending == nil {
+	if w.browse.pending == nil {
 		t.Fatal("the paired panes were not moved together")
 	}
-	if window.browse.pending.paths[1] != "/srv/proj/sub" || window.browse.pending.paths[0] != filepath.Clean("/home/u/proj/sub") {
-		t.Fatalf("paired folders = %v", window.browse.pending.paths)
+	if w.browse.pending.paths[1] != "/srv/proj/sub" || w.browse.pending.paths[0] != filepath.Clean("/home/u/proj/sub") {
+		t.Fatalf("paired folders = %v", w.browse.pending.paths)
 	}
 }
 

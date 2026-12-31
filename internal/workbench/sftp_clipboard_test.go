@@ -118,7 +118,7 @@ func TestSFTPWindowPastesLocalFilesOntoTheServer(t *testing.T) {
 		t.Fatalf("paste was not taken: %+v", result)
 	}
 	dualWait(t, state, w, host.windows[0].view, func() bool {
-		return len(w.view.transfers) == 1 && w.view.transfers[0].State == sftpclient.TransferCompleted
+		return len(fixtureTabView(w).transfers) == 1 && fixtureTabView(w).transfers[0].State == sftpclient.TransferCompleted
 	})
 	remote.mu.Lock()
 	body := string(remote.files["/home/test/"+name])
@@ -147,7 +147,7 @@ func TestSFTPWindowPastesServerFilesOntoTheLocalSide(t *testing.T) {
 		t.Fatalf("paste was not taken: %+v", result)
 	}
 	dualWait(t, state, w, host.windows[0].view, func() bool {
-		return len(w.view.transfers) == 1 && w.view.transfers[0].State == sftpclient.TransferCompleted
+		return len(fixtureTabView(w).transfers) == 1 && fixtureTabView(w).transfers[0].State == sftpclient.TransferCompleted
 	})
 	body, err := os.ReadFile(filepath.Join(localDir, "notes.txt"))
 	if err != nil {

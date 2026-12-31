@@ -115,10 +115,10 @@ func TestLocalScopeNativeSidebarWarningAndFilter(t *testing.T) {
 func TestLocalScopeNativeWindowWarningSurvivesCompactAndFeedback(t *testing.T) {
 	state, w, _, host, dir := dualSFTPFixture(t, 1.25)
 	preview := host.windows[0].view
-	state.applyLocalListing(w.view, unreadableLocalListing(t, dir), w.view.localSeq)
+	state.applyLocalListing(fixtureTabView(w), unreadableLocalListing(t, dir), fixtureTabView(w).localSeq)
 	dualFind(t, preview, w, true)
 	dualReplaceFilter(t, preview, "missing")
-	w.view.status = "Transfer completed"
+	fixtureTabView(w).status = "Transfer completed"
 	for _, height := range []int{600, 270} {
 		if err := preview.Resize(640, height); err != nil {
 			t.Fatal(err)
@@ -140,7 +140,7 @@ func TestLocalScopeNativeWindowWarningSurvivesCompactAndFeedback(t *testing.T) {
 	}
 	state.setLanguage(i18n.Chinese)
 	state.setAppearance(appearanceLight)
-	w.window.Invalidate()
+	w.owner.options.Invalidate()
 	if err := preview.Driver().Pump(); err != nil {
 		t.Fatal(err)
 	}
@@ -158,7 +158,7 @@ func TestLocalScopeWindowWarningAddsNoSteadyPaintAllocations(t *testing.T) {
 	var canvas gfx.Canvas
 	size := gfx.Size{Width: 1200, Height: 800}
 	measure := func(listing localListing) float64 {
-		state.applyLocalListing(w.view, listing, w.view.localSeq)
+		state.applyLocalListing(fixtureTabView(w), listing, fixtureTabView(w).localSeq)
 		w.paint(&canvas, size)
 		return testing.AllocsPerRun(50, func() {
 			canvas.Reset()
@@ -234,13 +234,13 @@ func TestLocalScopeReviewNativeHiddenLoadedItemsRemainReadable(t *testing.T) {
 	t.Run("window", func(t *testing.T) {
 		state, w, _, host, _ := dualSFTPFixture(t, 1)
 		preview := host.windows[0].view
-		state.applyLocalListing(w.view, hiddenPartialScope(t), w.view.localSeq)
+		state.applyLocalListing(fixtureTabView(w), hiddenPartialScope(t), fixtureTabView(w).localSeq)
 		if err := preview.Driver().Pump(); err != nil {
 			t.Fatal(err)
 		}
 		assertHiddenScopeEmpty(t, preview)
 		dualClickID(t, preview, sftpWindowHidden[0])
-		if len(w.view.lfolder.rows) != 1 || w.view.lfolder.rows[0].entry.Name != ".hidden" {
+		if len(fixtureTabView(w).lfolder.rows) != 1 || fixtureTabView(w).lfolder.rows[0].entry.Name != ".hidden" {
 			t.Fatal("window show hidden did not restore the readable loaded row")
 		}
 		dualText(t, preview, ".hidden")

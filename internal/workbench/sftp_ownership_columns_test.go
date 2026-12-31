@@ -46,7 +46,10 @@ func TestSFTPOwnershipColumnsInFileLists(t *testing.T) {
 		check(t, &canvas)
 	})
 	t.Run("file transfer", func(t *testing.T) {
-		w := &sftpWindow{owner: state, session: *session, view: session.files}
+		w := &sftpWindow{owner: state}
+		tab := &sftpPaneTab{owner: w, kind: sftpPaneLocal, session: *session, view: session.files}
+		w.panes[0] = sftpWorkspacePane{mode: sftpPaneTabs, tabs: []*sftpPaneTab{tab}}
+		w.activeSide = 0
 		var canvas gfx.Canvas
 		w.paint(&canvas, gfx.Size{Width: 1200, Height: 600})
 		check(t, &canvas)
@@ -84,7 +87,10 @@ func TestSFTPOwnershipColumnsSortThroughBothHeaders(t *testing.T) {
 			{Name: "dir", Mode: os.ModeDir | 0o755},
 		})
 		state.sftpColumns = restoreSFTPColumnPreferences("name,owner,group,permissions")
-		w := &sftpWindow{owner: state, session: *session, view: view}
+		w := &sftpWindow{owner: state}
+		tab2 := &sftpPaneTab{owner: w, kind: sftpPaneLocal, session: *session, view: view}
+		w.panes[0] = sftpWorkspacePane{mode: sftpPaneTabs, tabs: []*sftpPaneTab{tab2}}
+		w.activeSide = 0
 		for _, tc := range []struct{ column, order string }{
 			{"owner", "dir,b,c,a"}, {"group", "dir,c,a,b"}, {"permissions", "dir,b,c,a"},
 		} {

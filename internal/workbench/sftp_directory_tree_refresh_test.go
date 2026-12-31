@@ -20,12 +20,12 @@ func enableRefreshTestTrees(t *testing.T, state *State, w *sftpWindow, remote *w
 	remote.entries["/"] = []os.FileInfo{workbenchFileInfo{name: "home", mode: os.ModeDir | 0o755}}
 	remote.entries["/home"] = []os.FileInfo{workbenchFileInfo{name: "test", mode: os.ModeDir | 0o755}}
 	remote.mu.Unlock()
-	w.enableDirectoryTree(0, w.view.lfolder.path)
-	w.enableDirectoryTree(1, w.view.path)
+	w.enableDirectoryTreeForTab(w.testLocalTab(), w.testLocalView().lfolder.path)
+	w.enableDirectoryTreeForTab(w.testRemoteTab(), w.testRemoteView().path)
 	waitDirectoryTree(t, state, w, host.windows[0].view, func() bool {
-		local := directoryTreeTestNode(w, true, w.view.lfolder.path)
-		current := directoryTreeTestNode(w, false, w.view.path)
-		return local != nil && local.loaded && current != nil && current.loaded && len(w.directoryTree[1].requests) == 0
+		local := directoryTreeTestNode(w, true, w.testLocalView().lfolder.path)
+		current := directoryTreeTestNode(w, false, w.testRemoteView().path)
+		return local != nil && local.loaded && current != nil && current.loaded && len(w.testRemoteTab().directoryTree.requests) == 0
 	})
 }
 
@@ -38,15 +38,14 @@ func TestSFTPDirectoryTreeReexpandRereadsEmptyLocalAndRemoteFolders(t *testing.T
 			if localSide {
 				location = filepath.Join(local, "tree")
 			}
-			side := sideIndex(localSide)
 			node := directoryTreeTestNode(w, localSide, location)
-			w.flattenDirectoryTree(side)
-			sftpTreeActivate(t, w, w.directoryTree[side].tree.DisclosureID(directoryTreeIndex(w, localSide, location)))
+			w.flattenDirectoryTreeForTab(treeTabForSide(w, localSide))
+			sftpTreeActivate(t, w, treeTabForSide(w, localSide).directoryTree.tree.DisclosureID(directoryTreeIndex(w, localSide, location)))
 			waitDirectoryTree(t, state, w, host.windows[0].view, func() bool { return node.loaded && !node.loading })
-			if !w.directoryTree[side].tree.Node(directoryTreeIndex(w, localSide, location)).Branch {
+			if !treeTabForSide(w, localSide).directoryTree.tree.Node(directoryTreeIndex(w, localSide, location)).Branch {
 				t.Fatal("a loaded empty folder cannot be reopened to discover external children")
 			}
-			sftpTreeActivate(t, w, w.directoryTree[side].tree.DisclosureID(directoryTreeIndex(w, localSide, location)))
+			sftpTreeActivate(t, w, treeTabForSide(w, localSide).directoryTree.tree.DisclosureID(directoryTreeIndex(w, localSide, location)))
 			if localSide {
 				if err := os.Mkdir(filepath.Join(location, "external"), 0o700); err != nil {
 					t.Fatal(err)
@@ -54,7 +53,7 @@ func TestSFTPDirectoryTreeReexpandRereadsEmptyLocalAndRemoteFolders(t *testing.T
 			} else if err := remote.Mkdir(location + "/external"); err != nil {
 				t.Fatal(err)
 			}
-			sftpTreeActivate(t, w, w.directoryTree[side].tree.DisclosureID(directoryTreeIndex(w, localSide, location)))
+			sftpTreeActivate(t, w, treeTabForSide(w, localSide).directoryTree.tree.DisclosureID(directoryTreeIndex(w, localSide, location)))
 			waitDirectoryTree(t, state, w, host.windows[0].view, func() bool { return node.loaded && !node.loading })
 			if len(node.children) != 1 || node.children[0].name != "external" {
 				t.Fatalf("reopened folder retained stale children: %+v", node.children)
@@ -65,7 +64,7 @@ func TestSFTPDirectoryTreeReexpandRereadsEmptyLocalAndRemoteFolders(t *testing.T
 
 func TestSFTPDirectoryTreeRemoteMutationInvalidatesCachedNodesAndOldReads(t *testing.T) {
 	_, w, _, _, _ := dualSFTPFixture(t, 1)
-	tree := &w.directoryTree[1]
+	tree := &w.testRemoteTab().directoryTree
 	tree.enabled = true
 	node := &sftpTreeNode{path: "/cached", loaded: true, loading: true, expanded: true}
 	id := sftpDirectoryTreeRequestBit | 37
@@ -73,7 +72,7 @@ func TestSFTPDirectoryTreeRemoteMutationInvalidatesCachedNodesAndOldReads(t *tes
 	tree.nodes = map[string]*sftpTreeNode{node.path: node}
 	tree.requests = map[uint64]string{id: node.path}
 	tree.selectedPath = node.path
-	w.view.forgetListings()
+	w.testRemoteView().forgetListings()
 	if node.loaded || node.loading || len(tree.requests) != 0 {
 		t.Fatal("remote mutation retained the directory tree cache or pending read")
 	}
@@ -87,30 +86,30 @@ func TestSFTPDirectoryTreeRemoteMutationInvalidatesCachedNodesAndOldReads(t *tes
 
 func TestSFTPDirectoryTreeRefreshPreservesTheRevealIntent(t *testing.T) {
 	_, w, _, _, _ := dualSFTPFixture(t, 1)
-	tree := &w.directoryTree[1]
+	tree := &w.testRemoteTab().directoryTree
 	tree.enabled = true
 	node := &sftpTreeNode{path: "/cached", expanded: true}
 	tree.roots = []*sftpTreeNode{node}
 	tree.nodes = map[string]*sftpTreeNode{node.path: node}
 	tree.revealSelected = false
 
-	w.loadExpandedDirectoryTree(false)
+	w.loadExpandedDirectoryTreeForTab(w.testRemoteTab())
 	if tree.revealSelected {
 		t.Fatal("a background tree refresh changed the user's reveal intent")
 	}
-	w.clearDirectoryTreeRequests()
+	w.enableDirectoryTreeForTab(w.testRemoteTab(), "/cached")
 }
 
 func TestReplacingAnSFTPWorkerDropsOldDirectoryTreeRequests(t *testing.T) {
 	_, w, _, _, _ := dualSFTPFixture(t, 1)
-	tree := &w.directoryTree[1]
+	tree := &w.testRemoteTab().directoryTree
 	tree.enabled = true
 	node := &sftpTreeNode{path: "/cached", loading: true, requestID: sftpDirectoryTreeRequestBit | 41}
 	tree.nodes = map[string]*sftpTreeNode{node.path: node}
 	tree.requests = map[uint64]string{node.requestID: node.path}
 	generation := tree.generation
 
-	w.clearDirectoryTreeRequests()
+	w.enableDirectoryTreeForTab(w.testRemoteTab(), "/cached")
 	if tree.generation == generation || len(tree.requests) != 0 || node.loading {
 		t.Fatalf("old worker request was not retired: generation=%d->%d requests=%v loading=%v", generation, tree.generation, tree.requests, node.loading)
 	}
@@ -118,10 +117,10 @@ func TestReplacingAnSFTPWorkerDropsOldDirectoryTreeRequests(t *testing.T) {
 
 func TestRestartingTheSFTPBrowserRetiresRequestsFromItsOldWorker(t *testing.T) {
 	_, w, _, _, _ := dualSFTPFixture(t, 1)
-	oldWorker := w.view.worker
+	oldWorker := w.testRemoteView().worker
 	oldWorker.Close()
-	w.view.worker = nil
-	tree := &w.directoryTree[1]
+	w.testRemoteView().worker = nil
+	tree := &w.testRemoteTab().directoryTree
 	tree.enabled = true
 	id := sftpDirectoryTreeRequestBit | 42
 	node := &sftpTreeNode{path: "/old-worker", loading: true, requestID: id}
@@ -130,7 +129,7 @@ func TestRestartingTheSFTPBrowserRetiresRequestsFromItsOldWorker(t *testing.T) {
 	tree.requests = map[uint64]string{id: node.path}
 	generation := tree.generation
 
-	w.startBrowser()
+	w.testRemoteTab().startBrowser()
 	if tree.generation == generation || tree.requests[id] != "" || node.loading {
 		t.Fatalf("browser restart retained an old worker request: generation=%d->%d requests=%v loading=%v", generation, tree.generation, tree.requests, node.loading)
 	}
@@ -138,7 +137,7 @@ func TestRestartingTheSFTPBrowserRetiresRequestsFromItsOldWorker(t *testing.T) {
 
 func TestSFTPDirectoryTreeNewerListingSupersedesRemoteDisclosure(t *testing.T) {
 	_, w, _, _, _ := dualSFTPFixture(t, 1)
-	tree := &w.directoryTree[1]
+	tree := &w.testRemoteTab().directoryTree
 	tree.enabled = true
 	id := sftpDirectoryTreeRequestBit | 38
 	node := &sftpTreeNode{path: "/cached", loading: true, requestID: id}
@@ -153,7 +152,7 @@ func TestSFTPDirectoryTreeNewerListingSupersedesRemoteDisclosure(t *testing.T) {
 
 func TestSFTPDirectoryTreeListingKeepsAnotherNodesRead(t *testing.T) {
 	_, w, _, _, _ := dualSFTPFixture(t, 1)
-	tree := &w.directoryTree[1]
+	tree := &w.testRemoteTab().directoryTree
 	tree.enabled = true
 	id := sftpDirectoryTreeRequestBit | 39
 	// A retired node's revision can equal another node's newer worker ID.
@@ -170,22 +169,22 @@ func TestSFTPWindowActivationRefreshesExternalChangesWithoutPolling(t *testing.T
 	state, w, remote, host, local := dualSFTPFixture(t, 1)
 	enableRefreshTestTrees(t, state, w, remote, host)
 	currentLocal := directoryTreeTestNode(w, true, local)
-	currentRemote := directoryTreeTestNode(w, false, w.view.path)
+	currentRemote := directoryTreeTestNode(w, false, w.testRemoteView().path)
 	currentLocal.expanded, currentRemote.expanded = false, false
 	localSelection := filepath.Join(currentLocal.path, "tree")
-	w.directoryTree[0].selectedPath = localSelection
-	w.directoryTree[1].selectedPath = "/home/test/docs"
+	w.testLocalTab().directoryTree.selectedPath = localSelection
+	w.testRemoteTab().directoryTree.selectedPath = "/home/test/docs"
 	if err := os.Mkdir(filepath.Join(local, "external"), 0o700); err != nil {
 		t.Fatal(err)
 	}
 	if err := remote.Mkdir("/home/test/external"); err != nil {
 		t.Fatal(err)
 	}
-	before := remote.readCount(w.view.path)
+	before := remote.readCount(w.testRemoteView().path)
 	for range 3 {
 		state.Wake()
 	}
-	if remote.readCount(w.view.path) != before {
+	if remote.readCount(w.testRemoteView().path) != before {
 		t.Fatal("idle wakes polled the remote folder")
 	}
 	if err := host.windows[0].view.Driver().ActivateWindow(); err != nil {
@@ -194,17 +193,17 @@ func TestSFTPWindowActivationRefreshesExternalChangesWithoutPolling(t *testing.T
 	waitDirectoryTree(t, state, w, host.windows[0].view, func() bool {
 		return directoryTreeTestNode(w, true, filepath.Join(local, "external")) != nil && directoryTreeTestNode(w, false, "/home/test/external") != nil
 	})
-	if remote.readCount(w.view.path) <= before {
+	if remote.readCount(w.testRemoteView().path) <= before {
 		t.Fatal("native window activation did not reread the remote folder")
 	}
-	if currentLocal.expanded || currentRemote.expanded || w.directoryTree[0].selectedPath != localSelection || w.directoryTree[1].selectedPath != "/home/test/docs" {
+	if currentLocal.expanded || currentRemote.expanded || w.testLocalTab().directoryTree.selectedPath != localSelection || w.testRemoteTab().directoryTree.selectedPath != "/home/test/docs" {
 		t.Fatal("activation replaced the user's collapsed branches or tree selection")
 	}
 }
 
 func TestSFTPWindowActivationKeepsLocalSelectionAndOffset(t *testing.T) {
 	_, w, _, _, _ := dualSFTPFixture(t, 1)
-	folder := &w.view.lfolder
+	folder := &fixtureTabView(w).lfolder
 	if len(folder.rows) < 2 {
 		t.Fatalf("the fixture needs two local rows, has %d", len(folder.rows))
 	}
@@ -242,7 +241,7 @@ func TestSFTPDirectoryTreeRefreshResolvesLocalAlias(t *testing.T) {
 	// A Windows panel can name a folder by an 8.3 alias while the tree holds
 	// the long name its listing recorded. Refresh the node through the alias
 	// without asking the selected path for help.
-	tree := &w.directoryTree[0]
+	tree := &w.testLocalTab().directoryTree
 	tree.enabled = true
 	root := &sftpTreeNode{path: aliasRoot, name: "root", loaded: true, expanded: true}
 	node := &sftpTreeNode{path: canonical, name: "canonical", loaded: true, expanded: true}
@@ -268,22 +267,20 @@ func TestSFTPTabReturnRefreshesExternalChanges(t *testing.T) {
 		t.Fatal(err)
 	}
 	state.activeSection = sectionWorkspaces
-	if !state.activateSFTPTab(source.ID) {
-		t.Fatal("file tab could not be reactivated")
-	}
+	state.openSFTPWindow(source)
 	waitSFTPTab(t, state, w, func() bool {
-		return len(w.view.lfolder.rows) == 2 && len(w.view.rows) == 3
+		return len(fixtureTabView(w).lfolder.rows) == 2 && len(fixtureTabView(w).rows) == 3
 	})
-	before := remote.readCount(w.view.path)
-	state.activateSFTPTab(source.ID)
-	if remote.readCount(w.view.path) != before || w.view.busy {
+	before := remote.readCount(w.testRemoteView().path)
+	state.openSFTPWindow(source)
+	if remote.readCount(w.testRemoteView().path) != before || fixtureTabView(w).busy {
 		t.Fatal("activating the already active tab restarted its listing")
 	}
 }
 
 func TestSFTPDirectoryTreeNewerListingSupersedesLocalDisclosure(t *testing.T) {
 	_, w, _, _, directory := dualSFTPFixture(t, 1)
-	tree := &w.directoryTree[0]
+	tree := &w.testLocalTab().directoryTree
 	tree.enabled = true
 	node := &sftpTreeNode{path: directory, loading: true, requestID: 7}
 	tree.nodes = map[string]*sftpTreeNode{directoryTreePathKey(true, directory): node}
@@ -319,33 +316,33 @@ func TestSFTPWindowActivationLeavesInteractionsInCharge(t *testing.T) {
 			case "closed":
 				w.closed = true
 			case "dialog":
-				w.view.dialog = sftpDialogCreateDirectory
+				fixtureTabView(w).dialog = sftpDialogCreateDirectory
 			case "path":
-				w.view.pathEditing = true
+				w.testRemoteView().pathEditing = true
 			case "local-path":
-				w.view.lfolder.pathEditing = true
+				w.testLocalView().lfolder.pathEditing = true
 			case "editor":
-				w.view.editPath = "/home/test/readme.txt"
+				fixtureTabView(w).editPath = "/home/test/readme.txt"
 			case "drag":
 				w.drag.armed = true
 			case "foreign-drag":
 				w.foreign.active = true
 			case "bookmark":
-				w.view.bookmark.open = true
+				fixtureTabView(w).bookmark.open = true
 			case "properties":
 				w.fileProperties.open = true
 			case "navigation":
-				w.view.busy = true
+				fixtureTabView(w).busy = true
 			case "local-navigation":
-				w.pendingLocal = local
+				fixtureTab(w).pendingLocal = local
 			case "local-operation":
-				w.view.localBusy = true
+				fixtureTabView(w).localBusy = true
 			case "disconnected":
-				w.session.conn = nil
+				fixtureTab(w).session.conn = nil
 			}
-			beforeReads, beforeSeq := remote.readCount(w.view.path), w.view.localSeq
+			beforeReads, beforeSeq := remote.readCount(w.testRemoteView().path), fixtureTabView(w).localSeq
 			host.windows[0].config.OnActivate()
-			if remote.readCount(w.view.path) != beforeReads || w.view.localSeq != beforeSeq {
+			if remote.readCount(w.testRemoteView().path) != beforeReads || fixtureTabView(w).localSeq != beforeSeq {
 				t.Fatal("activation refreshed rows during an interaction or navigation")
 			}
 		})
@@ -356,15 +353,15 @@ func TestSFTPTabWindowActivationPreservesExistingCallbackAndModal(t *testing.T) 
 	state, _, w, _, _ := openSFTPTabFixture(t)
 	called := 0
 	config := state.WindowConfig(app.Config{OnActivate: func() { called++ }})
-	before := w.view.navigationID
+	before := fixtureTabView(w).navigationID
 	state.modal = modalNewHost
 	config.OnActivate()
-	if called != 1 || w.view.navigationID != before {
+	if called != 1 || fixtureTabView(w).navigationID != before {
 		t.Fatal("main-window activation replaced the callback or refreshed behind a modal")
 	}
 	state.modal = modalNone
 	config.OnActivate()
-	if called != 2 || w.view.navigationID == before {
+	if called != 2 || fixtureTabView(w).navigationID == before {
 		t.Fatal("main-window activation did not chain the callback and refresh the visible file tab")
 	}
 }
@@ -373,10 +370,12 @@ func TestSFTPDirectoryTreeAppCreatesRefreshBothSides(t *testing.T) {
 	state, w, remote, host, local := dualSFTPFixture(t, 1)
 	enableRefreshTestTrees(t, state, w, remote, host)
 	for _, localSide := range []bool{true, false} {
-		w.activeLocal, w.view.local = localSide, localSide
-		state.openSFTPDialog(w.view, sftpDialogCreateDirectory)
-		w.view.dialogEditor.Insert("in-app")
-		state.submitSFTPDialog(w.view)
+		w.activeSide = sideIndex(localSide)
+		sideView := treeTabForSide(w, localSide).view
+		sideView.local = localSide
+		state.openSFTPDialog(sideView, sftpDialogCreateDirectory)
+		sideView.dialogEditor.Insert("in-app")
+		state.submitSFTPDialog(sideView)
 		location := "/home/test/in-app"
 		if localSide {
 			location = filepath.Join(local, "in-app")
@@ -390,7 +389,7 @@ func TestSFTPDirectoryTreeAppCreatesRefreshBothSides(t *testing.T) {
 func TestSFTPDirectoryTreeRefreshLeavesRoomForNavigation(t *testing.T) {
 	state, w, remote, host, _ := dualSFTPFixture(t, 1)
 	enableRefreshTestTrees(t, state, w, remote, host)
-	directory := w.view.path
+	directory := w.testRemoteView().path
 	entries := []sftpclient.Entry{{Name: "docs", Mode: os.ModeDir}}
 	for index := range 40 { // More expanded branches than the worker's 32 slots.
 		name := fmt.Sprintf("branch-%02d", index)
@@ -429,7 +428,7 @@ func TestSFTPDirectoryTreeRefreshLeavesRoomForNavigation(t *testing.T) {
 			return false
 		}
 	})
-	tree := &w.directoryTree[1]
+	tree := &w.testRemoteTab().directoryTree
 	if len(tree.requests) > 1 {
 		t.Errorf("automatic refresh queued %d tree reads behind a blocked server", len(tree.requests))
 	}
@@ -440,12 +439,12 @@ func TestSFTPDirectoryTreeRefreshLeavesRoomForNavigation(t *testing.T) {
 		}
 	}
 	w.navigate(false, directory+"/docs")
-	if !w.view.busy {
+	if !fixtureTabView(w).busy {
 		t.Error("automatic tree refresh filled the queue and prevented user navigation")
 	}
 	unblock()
 	waitDirectoryTree(t, state, w, host.windows[0].view, func() bool {
-		if w.view.busy || w.view.path != directory+"/docs" || len(tree.requests) != 0 {
+		if fixtureTabView(w).busy || w.testRemoteView().path != directory+"/docs" || len(tree.requests) != 0 {
 			return false
 		}
 		for index := range 40 {
@@ -470,7 +469,7 @@ func TestSFTPDirectoryTreeNavigationFollowsInvalidatedCollapsedAncestors(t *test
 		t.Run(map[bool]string{true: "local", false: "remote"}[localSide], func(t *testing.T) {
 			state, w, remote, host, local := dualSFTPFixture(t, 1)
 			enableRefreshTestTrees(t, state, w, remote, host)
-			original, parent := w.view.path, w.view.path+"/docs"
+			original, parent := w.testRemoteView().path, w.testRemoteView().path+"/docs"
 			if localSide {
 				original, parent = local, filepath.Join(local, "tree")
 			}
@@ -483,14 +482,13 @@ func TestSFTPDirectoryTreeNavigationFollowsInvalidatedCollapsedAncestors(t *test
 			} else if err := remote.Mkdir(target); err != nil {
 				t.Fatal(err)
 			}
-			side := sideIndex(localSide)
 			settled := func() bool {
-				for _, node := range w.directoryTree[side].nodes {
+				for _, node := range treeTabForSide(w, localSide).directoryTree.nodes {
 					if node.loading {
 						return false
 					}
 				}
-				return !w.navigationBusy() && len(w.directoryTree[side].requests) == 0
+				return !w.navigationBusy() && len(treeTabForSide(w, localSide).directoryTree.requests) == 0
 			}
 			w.navigate(localSide, target)
 			waitDirectoryTree(t, state, w, host.windows[0].view, settled)
@@ -501,9 +499,9 @@ func TestSFTPDirectoryTreeNavigationFollowsInvalidatedCollapsedAncestors(t *test
 			w.invalidateDirectoryTree(localSide)
 			w.navigate(localSide, target)
 			waitDirectoryTree(t, state, w, host.windows[0].view, settled)
-			w.flattenDirectoryTree(side)
+			w.flattenDirectoryTreeForTab(treeTabForSide(w, localSide))
 			if !sameDirectoryTreeLocation(localSide, w.folder(localSide).path, target) || !ancestor.expanded || directoryTreeIndex(w, localSide, target) < 0 {
-				t.Fatalf("navigation left its target behind a collapsed ancestor: expanded=%v selected=%q target=%q", ancestor.expanded, w.directoryTree[side].selectedPath, target)
+				t.Fatalf("navigation left its target behind a collapsed ancestor: expanded=%v selected=%q target=%q", ancestor.expanded, treeTabForSide(w, localSide).directoryTree.selectedPath, target)
 			}
 		})
 	}
@@ -517,19 +515,19 @@ func TestSFTPDirectoryTreeActivationKeepsCollapsedAncestorsOfCurrentSelection(t 
 	localParent.expanded, remoteParent.expanded = false, false
 	w.activate()
 	waitDirectoryTree(t, state, w, host.windows[0].view, func() bool {
-		for side := range 2 {
-			for _, node := range w.directoryTree[side].nodes {
+		for _, tab := range []*sftpPaneTab{w.testLocalTab(), w.testRemoteTab()} {
+			for _, node := range tab.directoryTree.nodes {
 				if node.loading {
 					return false
 				}
 			}
 		}
-		return directoryTreeTestNode(w, true, local).loaded && directoryTreeTestNode(w, false, w.view.path).loaded
+		return directoryTreeTestNode(w, true, local).loaded && directoryTreeTestNode(w, false, w.testRemoteView().path).loaded
 	})
 	if localParent.expanded || remoteParent.expanded {
 		t.Fatal("activation unfolded an ancestor of the current tree selection")
 	}
-	if !sameDirectoryTreeLocation(true, w.directoryTree[0].selectedPath, local) || w.directoryTree[1].selectedPath != w.view.path {
+	if !sameDirectoryTreeLocation(true, w.testLocalTab().directoryTree.selectedPath, local) || w.testRemoteTab().directoryTree.selectedPath != w.testRemoteView().path {
 		t.Fatal("activation replaced the current tree selection")
 	}
 }
@@ -537,7 +535,8 @@ func TestSFTPDirectoryTreeActivationKeepsCollapsedAncestorsOfCurrentSelection(t 
 func TestSFTPDirectoryTreeRefreshesAfterTerminalCommandKeepingExpansion(t *testing.T) {
 	state, w, remote, host, _ := dualSFTPFixture(t, 1)
 	enableRefreshTestTrees(t, state, w, remote, host)
-	session, ok := state.sessionByIDPointer(w.session.ID)
+	remoteSession := w.testRemoteTab().session
+	session, ok := state.sessionByIDPointer(remoteSession.ID)
 	if !ok || session.term == nil {
 		t.Fatal("missing terminal session for SFTP window")
 	}
@@ -545,7 +544,7 @@ func TestSFTPDirectoryTreeRefreshesAfterTerminalCommandKeepingExpansion(t *testi
 	// Expand /home/test/docs in the remote directory tree before running terminal commands.
 	docsNode := directoryTreeTestNode(w, false, "/home/test/docs")
 	w.flattenDirectoryTree(1)
-	sftpTreeActivate(t, w, w.directoryTree[1].tree.DisclosureID(directoryTreeIndex(w, false, "/home/test/docs")))
+	sftpTreeActivate(t, w, w.testRemoteTab().directoryTree.tree.DisclosureID(directoryTreeIndex(w, false, "/home/test/docs")))
 	waitDirectoryTree(t, state, w, host.windows[0].view, func() bool {
 		return docsNode.expanded && docsNode.loaded && !docsNode.loading
 	})
@@ -566,12 +565,22 @@ func TestSFTPDirectoryTreeRefreshesAfterTerminalCommandKeepingExpansion(t *testi
 	state.followTerminalDirectory(session)
 
 	waitDirectoryTree(t, state, w, host.windows[0].view, func() bool {
-		return sftpHasRow(w.view, "newdir") &&
-			sftpHasRow(w.view, "newfile.txt") &&
+		return sftpHasRow(fixtureTabView(w), "newdir") &&
+			sftpHasRow(fixtureTabView(w), "newfile.txt") &&
 			directoryTreeTestNode(w, false, "/home/test/newdir") != nil &&
 			directoryTreeTestNode(w, false, "/home/test/docs/nested") != nil
 	})
 	if !directoryTreeTestNode(w, false, "/home/test").expanded || !docsNode.expanded {
 		t.Fatal("terminal-triggered refresh collapsed previously expanded directory tree levels")
 	}
+}
+
+// treeTabForSide returns the local or remote tab of the fixture workspace:
+// the old dual-window model indexed its trees by side, the workspace model
+// keeps one tree per tab.
+func treeTabForSide(w *sftpWindow, localSide bool) *sftpPaneTab {
+	if localSide {
+		return w.testLocalTab()
+	}
+	return w.testRemoteTab()
 }

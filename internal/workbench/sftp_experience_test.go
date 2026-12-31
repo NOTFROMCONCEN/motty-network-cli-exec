@@ -117,7 +117,10 @@ func TestSFTPColumnOrderAppliesToSidebarAndDetachedWindow(t *testing.T) {
 		t.Fatalf("sidebar headers size=%+v/%t modified=%+v/%t", sizeHeader, sizeOK, modifiedHeader, modifiedOK)
 	}
 
-	w := &sftpWindow{owner: state, session: *session, view: session.files}
+	w := &sftpWindow{owner: state}
+	tab := &sftpPaneTab{owner: w, kind: sftpPaneLocal, session: *session, view: session.files}
+	w.panes[0] = sftpWorkspacePane{mode: sftpPaneTabs, tabs: []*sftpPaneTab{tab}}
+	w.activeSide = 0
 	canvas = gfx.Canvas{}
 	w.paint(&canvas, gfx.Size{Width: 600, Height: 500})
 	sizeHeader, sizeOK = hitByID(&canvas, sftpWindowSortHits[1].At(int(sftpColumnSize)))
@@ -199,14 +202,15 @@ func TestSFTPDefaultDownloadDirectoryUsesTheSystemDownloadsPlace(t *testing.T) {
 }
 
 func TestSFTPLocalSideOpensInTheConfiguredDownloadFolder(t *testing.T) {
-	state, source, _, _ := openTestSFTP(t)
+	state, _, _, _ := openTestSFTP(t)
 	destination := t.TempDir()
 	state.sftpDownloadDirectory = destination
 	if got := state.localSideStart(); got != destination {
 		t.Fatalf("local side opens in %q, want the configured download folder %q", got, destination)
 	}
-	if window := state.newSFTPWindow(source); window.initialLocal != destination {
-		t.Fatalf("transfer window local side opens in %q, want %q", window.initialLocal, destination)
+	state.ensureSFTPWorkspaceInitialized()
+	if localTab := state.sftpWorkspace.testLocalTab(); localTab.view.lfolder.path != destination {
+		t.Fatalf("transfer window local side opens in %q, want %q", localTab.view.lfolder.path, destination)
 	}
 
 	// A configured folder that is not on disk is not browsed: the default
@@ -245,7 +249,10 @@ func TestSFTPWindowColumnVisibilityMatchesSidebarSettings(t *testing.T) {
 		Name: "columns-hidden.txt", Size: 987_654_321, Mode: 0o644, ModTime: time.Unix(1_722_222_222, 0),
 	}})
 	session.files.selected = -1
-	w := &sftpWindow{owner: state, session: *session, view: session.files}
+	w := &sftpWindow{owner: state}
+	tab := &sftpPaneTab{owner: w, kind: sftpPaneLocal, session: *session, view: session.files}
+	w.panes[0] = sftpWorkspacePane{mode: sftpPaneTabs, tabs: []*sftpPaneTab{tab}}
+	w.activeSide = 0
 	hiddenValues := []string{session.files.rows[0].cells[2], session.files.rows[0].cells[3]}
 
 	paint := func() (*gfx.Canvas, map[string]bool) {

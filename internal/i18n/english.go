@@ -2241,8 +2241,8 @@ var englishAISettings = AISettingsMessages{
 	MCPTransferDirectoryDesc:   "SFTP uploads can only read from this folder and its subfolders. Downloads can only be saved there.",
 	MCPTransferDirectoryUnset:  "Choose a folder to let agents upload and download files over SFTP.",
 	MCPTransferDirectoryChoose: "Choose folder",
-	CLITimeout:     "Net CLI timeout",
-	CLITimeoutDesc: "AI 在网络设备上执行命令时至少等待的秒数；设备回到提示符即提前结束。",
+	CLITimeout:                 "Net CLI timeout",
+	CLITimeoutDesc:             "AI 在网络设备上执行命令时至少等待的秒数；设备回到提示符即提前结束。",
 }
 var englishTools = ToolsMessages{
 	SchemeGroup:             "Terminal colors",

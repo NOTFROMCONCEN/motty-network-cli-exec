@@ -23,11 +23,13 @@ func TestSFTPDefaultSortPersistence(t *testing.T) {
 	state.sftpDefaultSort = 3
 	state.save()
 	restored := newTestState(t, options)
-	window := restored.newSFTPWindow(&Session{})
-	defer delete(restored.sftpWindows, window.session.ID)
+	restored.ensureSFTPWorkspaceInitialized()
+	tabs := restored.sftpWorkspace.panes[0].tabs
 	want := sftpWindowSort{column: int(sftpColumnModified), descending: true}
-	if window.ui.sort != [2]sftpWindowSort{want, want} {
-		t.Fatalf("pane defaults = %v", window.ui.sort)
+	for _, tab := range tabs {
+		if tab.sort != want {
+			t.Fatalf("pane defaults = %v", tab.sort)
+		}
 	}
 }
 

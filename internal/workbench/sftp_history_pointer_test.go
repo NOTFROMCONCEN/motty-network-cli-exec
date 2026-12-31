@@ -89,19 +89,19 @@ func TestSFTPHistoryMouseBackOverTheTerminalStaysOut(t *testing.T) {
 func TestSFTPHistoryMouseSideButtonsInTheFileManagerWindow(t *testing.T) {
 	state, _, w, _, root := openSFTPTabFixture(t)
 	w.navigate(false, "/home/test/docs")
-	waitSFTPTab(t, state, w, func() bool { return !w.view.busy && w.view.path == "/home/test/docs" })
+	waitSFTPTab(t, state, w, func() bool { return !fixtureTabView(w).busy && fixtureTabView(w).path == "/home/test/docs" })
 
 	index := rowIndexByName(t, w, false, "guide.md")
 	if result := w.pointer(gfx.PointerEvent{Kind: gfx.PointerDown, Button: gfx.PointerButtonBack, Target: w.rowID(1, index)}); !result.Handled {
 		t.Fatal("the file manager window did not take Back")
 	}
-	waitSFTPTab(t, state, w, func() bool { return !w.view.busy && w.view.path == "/home/test" })
+	waitSFTPTab(t, state, w, func() bool { return !fixtureTabView(w).busy && fixtureTabView(w).path == "/home/test" })
 
 	index = rowIndexByName(t, w, false, "docs")
 	if result := w.pointer(gfx.PointerEvent{Kind: gfx.PointerDown, Button: gfx.PointerButtonForward, Target: w.rowID(1, index)}); !result.Handled {
 		t.Fatal("the file manager window did not take Forward")
 	}
-	waitSFTPTab(t, state, w, func() bool { return !w.view.busy && w.view.path == "/home/test/docs" })
+	waitSFTPTab(t, state, w, func() bool { return !fixtureTabView(w).busy && fixtureTabView(w).path == "/home/test/docs" })
 
 	// The pane under the pointer navigates: Back over this computer's files
 	// leaves the server's folder where it is.
@@ -109,13 +109,15 @@ func TestSFTPHistoryMouseSideButtonsInTheFileManagerWindow(t *testing.T) {
 		t.Fatal(err)
 	}
 	w.navigate(true, filepath.Join(root, "sub"))
-	waitSFTPTab(t, state, w, func() bool { return !w.view.busy && w.view.lfolder.path == filepath.Join(root, "sub") })
+	waitSFTPTab(t, state, w, func() bool {
+		return !fixtureTabView(w).busy && fixtureTabView(w).lfolder.path == filepath.Join(root, "sub")
+	})
 	if result := w.pointer(gfx.PointerEvent{Kind: gfx.PointerDown, Button: gfx.PointerButtonBack, Target: sftpWindowList[0]}); !result.Handled {
 		t.Fatal("the local pane did not take Back")
 	}
-	waitSFTPTab(t, state, w, func() bool { return !w.view.busy && w.view.lfolder.path == root })
-	if w.view.path != "/home/test/docs" {
-		t.Fatalf("Back over the local pane navigated the server's folder to %q", w.view.path)
+	waitSFTPTab(t, state, w, func() bool { return !fixtureTabView(w).busy && fixtureTabView(w).lfolder.path == root })
+	if fixtureTabView(w).path != "/home/test/docs" {
+		t.Fatalf("Back over the local pane navigated the server's folder to %q", fixtureTabView(w).path)
 	}
 }
 
@@ -176,4 +178,15 @@ func TestSFTPHistoryMouseBackShot(t *testing.T) {
 		t.Fatal(err)
 	}
 	shot("after.png")
+}
+
+func rowIndexByName(t *testing.T, w *sftpWindow, local bool, name string) int {
+	t.Helper()
+	for index, row := range w.folder(local).rows {
+		if row.entry.Name == name {
+			return index
+		}
+	}
+	t.Fatalf("row %q is missing from local=%t", name, local)
+	return -1
 }

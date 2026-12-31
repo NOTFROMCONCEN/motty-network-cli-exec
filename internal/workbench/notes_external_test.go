@@ -363,7 +363,7 @@ func TestHubReloadsAWindowAfterAnotherProcessWrites(t *testing.T) {
 	// thread, which this test drives with Wake.
 	done := make(chan struct{})
 	go func() {
-		hub.notesWake()
+		hub.externalChange()
 		close(done)
 	}()
 	deadline := time.NewTimer(5 * time.Second)

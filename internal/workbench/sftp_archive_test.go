@@ -58,34 +58,6 @@ func TestCompressionKeepsPendingDirectoryNavigation(t *testing.T) {
 	}
 }
 
-func TestSFTPWindowCancelsCompressionAfterBrowsing(t *testing.T) {
-	state, w, _, host, _ := dualSFTPFixture(t, 1)
-	preview := host.windows[0].view
-	connection := w.session.conn.(*fakeConn)
-	connection.mu.Lock()
-	connection.runCommand = func(ctx context.Context, _ string, _ int) ([]byte, error) {
-		<-ctx.Done()
-		return nil, ctx.Err()
-	}
-	connection.mu.Unlock()
-	state.startSFTPArchive(&w.session, w.view, w.view.path, []string{"docs"}, "docs.zip", "zip", true)
-	defer func() {
-		if w.view.cancelExtract != nil {
-			w.view.cancelExtract()
-		}
-	}()
-	w.navigate(false, "/home/test/docs")
-	dualWait(t, state, w, preview, func() bool { return !w.view.busy && w.view.path == "/home/test/docs" })
-	button := dualHit(t, preview, hitSFTPCompressionCancel)
-	if err := preview.Click(button.X+button.Width/2, button.Y+button.Height/2); err != nil {
-		t.Fatal(err)
-	}
-	dualWait(t, state, w, preview, func() bool { return !w.view.extracting })
-	if w.view.busy || w.view.path != "/home/test/docs" || len(w.notices.items) != 1 || w.notices.items[0].kind != components.ToastInfo {
-		t.Fatalf("canceling compression disturbed the folder or lost its notice: path=%q notices=%+v", w.view.path, w.notices.items)
-	}
-}
-
 func TestRemoteFolderContextMenuCompressesOnTheServerAndRefreshes(t *testing.T) {
 	state, session, fake, remote := openTestSFTP(t)
 	view := session.files

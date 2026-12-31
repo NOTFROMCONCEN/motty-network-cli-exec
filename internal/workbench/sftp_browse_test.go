@@ -63,28 +63,30 @@ func TestSFTPBrowseExplicitNavigationMovesBothPanelsWithoutTransfers(t *testing.
 	}
 	w.click(hitSFTPBrowseSync)
 	w.navigate(false, "/home/test/docs")
-	dualWait(t, state, w, view, func() bool { return !w.navigationBusy() && w.view.lfolder.path == filepath.Join(dir, "docs") })
-	if w.view.path != "/home/test/docs" || !w.browse.enabled {
+	dualWait(t, state, w, view, func() bool {
+		return !w.navigationBusy() && fixtureTabView(w).lfolder.path == filepath.Join(dir, "docs")
+	})
+	if fixtureTabView(w).path != "/home/test/docs" || !w.browse.enabled {
 		t.Fatal("remote navigation did not follow")
 	}
 	w.click(sftpWindowUp[0])
-	dualWait(t, state, w, view, func() bool { return !w.navigationBusy() && w.view.path == "/home/test" })
+	dualWait(t, state, w, view, func() bool { return !w.navigationBusy() && fixtureTabView(w).path == "/home/test" })
 	w.navigate(true, filepath.Join(dir, "docs"))
-	dualWait(t, state, w, view, func() bool { return !w.navigationBusy() && w.view.path == "/home/test/docs" })
+	dualWait(t, state, w, view, func() bool { return !w.navigationBusy() && fixtureTabView(w).path == "/home/test/docs" })
 	reads := remote.readCount("/home/test/docs")
 	for range 5 {
 		w.refresh(false)
-		dualWait(t, state, w, view, func() bool { return !w.view.busy })
+		dualWait(t, state, w, view, func() bool { return !fixtureTabView(w).busy })
 	}
 	if remote.readCount("/home/test/docs") != reads+5 {
 		t.Fatal("listing refresh caused a navigation loop")
 	}
-	if len(w.view.worker.Transfers(nil)) != 0 {
+	if len(fixtureTabView(w).worker.Transfers(nil)) != 0 {
 		t.Fatal("synchronized browsing queued a transfer")
 	}
 	w.navigate(false, "/home")
-	dualWait(t, state, w, view, func() bool { return !w.view.busy && w.view.path == "/home" })
-	if w.browse.enabled || w.view.lfolder.path != filepath.Join(dir, "docs") || len(w.notices.items) == 0 {
+	dualWait(t, state, w, view, func() bool { return !fixtureTabView(w).busy && fixtureTabView(w).path == "/home" })
+	if w.browse.enabled || fixtureTabView(w).lfolder.path != filepath.Join(dir, "docs") || len(w.notices.items) == 0 {
 		t.Fatal("leaving the pair did not pause browsing")
 	}
 }
@@ -100,26 +102,26 @@ func TestSFTPBrowseFailedSourceAndMissingCounterpartDoNotCreateDirectories(t *te
 			} else {
 				w.navigate(false, "/home/test/docs")
 			}
-			dualWait(t, state, w, view, func() bool { return !w.navigationBusy() || w.view.dialog == sftpDialogBrowseCreateDirectory })
+			dualWait(t, state, w, view, func() bool { return !w.navigationBusy() || fixtureTabView(w).dialog == sftpDialogBrowseCreateDirectory })
 			if !sourceFails {
-				if w.view.dialog != sftpDialogBrowseCreateDirectory || !w.browse.enabled || len(w.notices.items) != 0 {
+				if fixtureTabView(w).dialog != sftpDialogBrowseCreateDirectory || !w.browse.enabled || len(w.notices.items) != 0 {
 					t.Fatal("missing counterpart did not ask before pausing")
 				}
 				w.click(hitSFTPDialogCancel)
 			}
-			if w.browse.enabled || w.view.lfolder.path != dir {
+			if w.browse.enabled || fixtureTabView(w).lfolder.path != dir {
 				t.Fatal("failure changed local folder or kept sync enabled")
 			}
-			if sourceFails && (len(w.notices.items) != 1 || w.notices.items[0].kind != components.ToastError) || w.view.errorText != "" {
+			if sourceFails && (len(w.notices.items) != 1 || w.notices.items[0].kind != components.ToastError) || fixtureTabView(w).errorText != "" {
 				t.Fatal("failure must use a global toast")
 			}
 			if _, err := os.Stat(filepath.Join(dir, "docs")); !os.IsNotExist(err) {
 				t.Fatal("missing counterpart was created")
 			}
-			if sourceFails && w.view.path != "/home/test" {
+			if sourceFails && fixtureTabView(w).path != "/home/test" {
 				t.Fatal("failed source moved its counterpart")
 			}
-			if len(w.view.worker.Transfers(nil)) != 0 || len(remote.files) != 2 {
+			if len(fixtureTabView(w).worker.Transfers(nil)) != 0 || len(remote.files) != 2 {
 				t.Fatal("browsing changed files")
 			}
 		})
@@ -129,15 +131,15 @@ func TestSFTPBrowseFailedSourceAndMissingCounterpartDoNotCreateDirectories(t *te
 func TestSFTPBrowseMissingServerCounterpartUsesFreshListingAndPauses(t *testing.T) {
 	state, w, _, host, dir := dualSFTPFixture(t, 1)
 	view := host.windows[0].view
-	w.view.worker.Close()
+	fixtureTabView(w).worker.Close()
 	remote := &workbenchSFTPRemote{cwd: "/home/test", entries: map[string][]os.FileInfo{}, files: map[string][]byte{}}
-	w.view.worker = sftpclient.NewWorker(func() (sftpclient.Remote, error) { return pathErrorRemote{remote, os.ErrPermission}, nil }, func() { w.window.Invalidate() })
-	w.view.remember("/home/test/missing", nil)
+	fixtureTabView(w).worker = sftpclient.NewWorker(func() (sftpclient.Remote, error) { return pathErrorRemote{remote, os.ErrPermission}, nil }, func() { w.owner.options.Invalidate() })
+	fixtureTabView(w).remember("/home/test/missing", nil)
 	os.Mkdir(filepath.Join(dir, "missing"), 0700)
 	w.toggleBrowseSync()
 	w.navigate(true, filepath.Join(dir, "missing"))
 	dualWait(t, state, w, view, func() bool { return !w.navigationBusy() })
-	if w.browse.enabled || w.view.path != "/home/test" || len(w.notices.items) != 1 || !strings.Contains(w.notices.items[0].detail, "missing") {
+	if w.browse.enabled || fixtureTabView(w).path != "/home/test" || len(w.notices.items) != 1 || !strings.Contains(w.notices.items[0].detail, "missing") {
 		t.Fatal("cached directory hid a failed counterpart")
 	}
 }
@@ -152,26 +154,26 @@ func TestSFTPBrowseSlowNavigationCannotRecurseOrFollowAfterDisabling(t *testing.
 	w.toggleBrowseSync()
 	w.navigate(false, "/home/test/docs")
 	w.navigate(true, filepath.Join(dir, "tree"))
-	if w.view.lfolder.path != dir {
+	if fixtureTabView(w).lfolder.path != dir {
 		t.Fatal("overlapping navigation changed the source of a pending pair")
 	}
 	w.toggleBrowseSync()
-	dualWait(t, state, w, view, func() bool { return !w.view.busy && w.view.path == "/home/test/docs" })
-	if w.view.lfolder.path != dir || w.browse.enabled || w.browse.pending != nil {
+	dualWait(t, state, w, view, func() bool { return !fixtureTabView(w).busy && fixtureTabView(w).path == "/home/test/docs" })
+	if fixtureTabView(w).lfolder.path != dir || w.browse.enabled || w.browse.pending != nil {
 		t.Fatal("late listing restarted disabled browsing")
 	}
 }
 func TestSFTPBrowsePairedFavoriteRestoresBothPathsAndSurvivesRestart(t *testing.T) {
 	state, w, _, host, dir := dualSFTPFixture(t, 1)
 	view := host.windows[0].view
-	w.session.host.CatalogID = "bookmark-pair"
+	fixtureTab(w).session.host.CatalogID = "bookmark-pair"
 	w.toggleBrowseSync()
 	pressFavoriteStar(t, w, view, false)
 	w.click(hitSFTPBookmarkPair)
-	w.view.bookmark.fields[0] = *text.NewEditor("我的项目")
+	fixtureTabView(w).bookmark.fields[0] = *text.NewEditor("我的项目")
 	w.click(hitSFTPBookmarkSave)
 	marks := state.sftpBookmarks
-	if len(marks) != 1 || marks[0].local != dir || w.view.bookmark.open {
+	if len(marks) != 1 || marks[0].local != dir || fixtureTabView(w).bookmark.open {
 		t.Fatal("pair was not saved", marks)
 	}
 	reopened := newTestState(t, state.options)
@@ -187,11 +189,11 @@ func TestSFTPBrowsePairedFavoriteRestoresBothPathsAndSurvivesRestart(t *testing.
 		t.Fatal("opening a pair kept without sync changed the independent browsing toggle")
 	}
 	w.toggleBrowseSync()
-	if w.view.lfolder.path != dir || w.view.path != "/home/test" || w.browse.roots != [2]string{dir, "/home/test"} {
+	if fixtureTabView(w).lfolder.path != dir || fixtureTabView(w).path != "/home/test" || w.browse.roots != [2]string{dir, "/home/test"} {
 		t.Fatal("pair did not open both paths")
 	}
 	pressFavoriteStar(t, w, view, false)
-	w.view.bookmark.fields[0] = *text.NewEditor("取消的修改")
+	fixtureTabView(w).bookmark.fields[0] = *text.NewEditor("取消的修改")
 	w.click(hitSFTPBookmarkCancel)
 	if state.sftpBookmarks[0] != marks[0] {
 		t.Fatal("cancel edited the favorite")
@@ -210,24 +212,24 @@ func TestSFTPBrowsePathInputUsesTheSamePairAndFavoriteValidationKeepsTheDraft(t 
 	view := host.windows[0].view
 	os.Mkdir(filepath.Join(dir, "docs"), 0700)
 	w.toggleBrowseSync()
-	w.view.local = true
+	fixtureTabView(w).local = true
 	*w.folder(true).pathInput() = *text.NewEditor("docs")
-	w.owner.submitSFTPPath(w.view)
-	dualWait(t, state, w, view, func() bool { return !w.navigationBusy() && w.view.path == "/home/test/docs" })
-	w.view.local = false
+	w.owner.submitSFTPPath(fixtureTabView(w))
+	dualWait(t, state, w, view, func() bool { return !w.navigationBusy() && fixtureTabView(w).path == "/home/test/docs" })
+	fixtureTabView(w).local = false
 	*w.folder(false).pathInput() = *text.NewEditor("..")
-	w.owner.submitSFTPPath(w.view)
-	dualWait(t, state, w, view, func() bool { return !w.navigationBusy() && w.view.lfolder.path == dir })
-	w.session.host.CatalogID = "draft"
+	w.owner.submitSFTPPath(fixtureTabView(w))
+	dualWait(t, state, w, view, func() bool { return !w.navigationBusy() && fixtureTabView(w).lfolder.path == dir })
+	fixtureTab(w).session.host.CatalogID = "draft"
 	pressFavoriteStar(t, w, view, false)
-	w.view.bookmark.fields[0] = *text.NewEditor("项目")
-	w.view.bookmark.fields[2] = *text.NewEditor("relative/path")
+	fixtureTabView(w).bookmark.fields[0] = *text.NewEditor("项目")
+	fixtureTabView(w).bookmark.fields[2] = *text.NewEditor("relative/path")
 	w.click(hitSFTPBookmarkSave)
-	if !w.view.bookmark.open || w.view.bookmark.errorText == "" || len(state.sftpBookmarks) != 0 {
+	if !fixtureTabView(w).bookmark.open || fixtureTabView(w).bookmark.errorText == "" || len(state.sftpBookmarks) != 0 {
 		t.Fatal("invalid favorite was saved")
 	}
-	w.view.bookmark.fields[2] = *text.NewEditor("/home/test")
-	w.view.bookmark.fields[1] = text.Editor{}
+	fixtureTabView(w).bookmark.fields[2] = *text.NewEditor("/home/test")
+	fixtureTabView(w).bookmark.fields[1] = text.Editor{}
 	w.click(hitSFTPBookmarkSave)
 	marks := state.sftpBookmarks
 	if len(marks) != 1 || marks[0].local != "" || marks[0].sync {
@@ -241,14 +243,14 @@ func TestSFTPFavoritePairsAreSavedBeforeOpeningAndKeepSeparateScopes(t *testing.
 	state, w, _, host, dir := dualSFTPFixture(t, 1)
 	view := host.windows[0].view
 	os.Mkdir(filepath.Join(dir, "docs"), 0700)
-	w.session.host.CatalogID = "project-a"
+	fixtureTab(w).session.host.CatalogID = "project-a"
 	// The pair is saved from the panes' folders, and saving moves nothing.
 	pressFavoriteStar(t, w, view, false)
 	w.click(hitSFTPBookmarkPair)
-	w.view.bookmark.fields[0] = *text.NewEditor("服务器文档")
+	fixtureTabView(w).bookmark.fields[0] = *text.NewEditor("服务器文档")
 	w.click(hitSFTPBookmarkSave)
 	marks := state.sftpBookmarks
-	if len(marks) != 1 || marks[0].local != dir || marks[0].path != "/home/test" || w.view.lfolder.path != dir || w.view.path != "/home/test" {
+	if len(marks) != 1 || marks[0].local != dir || marks[0].path != "/home/test" || fixtureTabView(w).lfolder.path != dir || fixtureTabView(w).path != "/home/test" {
 		t.Fatalf("saving a pair navigated the panels: %+v", marks)
 	}
 	// All connections keeps it where other connections find it.
@@ -259,7 +261,7 @@ func TestSFTPFavoritePairsAreSavedBeforeOpeningAndKeepSeparateScopes(t *testing.
 	if len(marks) != 1 || !marks[0].shared || marks[0].name != "服务器文档" {
 		t.Fatal("the scope selector discarded the edited pair", marks)
 	}
-	other := w.session
+	other := fixtureTab(w).session
 	other.host.CatalogID = "project-b"
 	if profiles := state.sftpHostBookmarks(&other); len(profiles) != 1 || profiles[0].name != "服务器文档" {
 		t.Fatal("scope isolation failed", profiles)
@@ -273,7 +275,7 @@ func TestSFTPFavoritePairsAreSavedBeforeOpeningAndKeepSeparateScopes(t *testing.
 	w.navigate(false, "/home/test/docs")
 	dualWait(t, state, w, view, func() bool { return !w.navigationBusy() })
 	chooseFavorite(t, state, w, view, false, "服务器文档")
-	if w.view.lfolder.path != dir || w.view.path != "/home/test" || w.browse.enabled {
+	if fixtureTabView(w).lfolder.path != dir || fixtureTabView(w).path != "/home/test" || w.browse.enabled {
 		t.Fatal("the pair did not open both panes independently of synchronization")
 	}
 	w.toggleBrowseSync()
@@ -291,15 +293,15 @@ func TestSFTPBrowseDisableDuringCounterpartReadDoesNotApplyTheLateResponse(t *te
 	remote.mu.Unlock()
 	w.toggleBrowseSync()
 	w.navigate(true, filepath.Join(dir, "docs"))
-	if w.browse.pending == nil || !w.browse.pending.second || !w.view.busy {
+	if w.browse.pending == nil || !w.browse.pending.second || !fixtureTabView(w).busy {
 		t.Fatal("counterpart request was not pending")
 	}
 	w.toggleBrowseSync()
-	dualWait(t, state, w, view, func() bool { return !w.view.busy })
-	if w.view.path != "/home/test" || w.view.lfolder.path != filepath.Join(dir, "docs") || w.browse.enabled || w.view.abandonedPath != "" {
+	dualWait(t, state, w, view, func() bool { return !fixtureTabView(w).busy })
+	if fixtureTabView(w).path != "/home/test" || fixtureTabView(w).lfolder.path != filepath.Join(dir, "docs") || w.browse.enabled || fixtureTabView(w).abandonedPath != "" {
 		t.Fatal("disabled synchronization applied a late peer listing")
 	}
-	if len(w.view.worker.Transfers(nil)) != 0 {
+	if len(fixtureTabView(w).worker.Transfers(nil)) != 0 {
 		t.Fatal("navigation touched transfers")
 	}
 }
@@ -309,13 +311,13 @@ func TestSFTPBrowseCancelLocalCounterpartRetiresLoadingAndRejectsLateRows(t *tes
 	destination := filepath.Join(dir, "docs")
 	w.toggleBrowseSync()
 	w.browse.pending = &sftpBrowseRequest{paths: [2]string{destination, "/home/test/docs"}, side: 0, second: true}
-	w.pendingLocal = destination
-	seq := w.view.localSeq
-	w.view.startListingStatus(state.messages.SFTPLoading)
-	w.view.localListingStatus = true
+	fixtureTab(w).pendingLocal = destination
+	seq := fixtureTabView(w).localSeq
+	fixtureTabView(w).startListingStatus(state.messages.SFTPLoading)
+	fixtureTabView(w).localListingStatus = true
 	w.toggleBrowseSync()
-	state.applyLocalListing(w.view, localListing{dir: destination}, seq)
-	if w.view.localListingStatus || w.view.listingStatus != "" || w.view.status == state.messages.SFTPLoading || w.pendingLocal != "" || w.view.lfolder.path != dir {
+	state.applyLocalListing(fixtureTabView(w), localListing{dir: destination}, seq)
+	if fixtureTabView(w).localListingStatus || fixtureTabView(w).listingStatus != "" || fixtureTabView(w).status == state.messages.SFTPLoading || fixtureTab(w).pendingLocal != "" || fixtureTabView(w).lfolder.path != dir {
 		t.Fatal("canceled local counterpart retained loading or applied a late listing")
 	}
 }
@@ -335,7 +337,7 @@ func TestSFTPLocationProfilePreservesForeignPlatformPathsOnRestore(t *testing.T)
 	w.openPairedBookmark(state.sftpBookmarks[0])
 	dualWait(t, state, w, view, func() bool { return !w.navigationBusy() })
 	// The server's folder opens on its own; the local one is reported, not opened.
-	if w.view.lfolder.path != dir || w.view.path != "/srv/web" || len(w.notices.items) == 0 || w.browse.pending != nil || w.browse.enabled {
+	if fixtureTabView(w).lfolder.path != dir || fixtureTabView(w).path != "/srv/web" || len(w.notices.items) == 0 || w.browse.pending != nil || w.browse.enabled {
 		t.Fatal("foreign local path was opened without native validation")
 	}
 	for _, path := range []string{`D:\OneDrive\文档`, `\\server\share\project`, "/home/developer/web"} {
@@ -362,7 +364,7 @@ func TestSFTPBrowseHeaderIconsAndPreservedRootsRemainVisible(t *testing.T) {
 	if w.browse.roots != [2]string{dir, "/home/test"} {
 		t.Fatal("re-enabling narrowed the configured roots")
 	}
-	w.window.Invalidate()
+	w.owner.options.Invalidate()
 	view.Driver().Pump()
 	view.Rest()
 	up, syncIcon := dualHit(t, view, sftpWindowUp[0]), dualHit(t, view, hitSFTPBrowseSync)
@@ -384,7 +386,7 @@ func TestSFTPBrowseHeaderIconsAndPreservedRootsRemainVisible(t *testing.T) {
 	}
 	w.click(sftpWindowUp[0])
 	dualWait(t, state, w, view, func() bool { return !w.navigationBusy() })
-	if w.view.lfolder.path != dir || w.view.path != "/home/test" {
+	if fixtureTabView(w).lfolder.path != dir || fixtureTabView(w).path != "/home/test" {
 		t.Fatal("parent navigation did not respect configured roots")
 	}
 }
@@ -398,12 +400,12 @@ func TestSFTPBrowseIntegratesWithIndependentFiltersAndHeaderMenus(t *testing.T) 
 	w.refresh(true)
 	dualWait(t, state, w, view, func() bool { return !w.navigationBusy() })
 	w.click(hitSFTPBrowseSync)
-	reads, localSeq := remote.readCount(w.view.path), w.view.localSeq
+	reads, localSeq := remote.readCount(fixtureTabView(w).path), fixtureTabView(w).localSeq
 	dualFind(t, view, w, true)
 	dualReplaceFilter(t, view, "docs")
 	dualFind(t, view, w, false)
 	dualReplaceFilter(t, view, "notes")
-	if remote.readCount(w.view.path) != reads || w.view.localSeq != localSeq || !w.browse.enabled {
+	if remote.readCount(fixtureTabView(w).path) != reads || fixtureTabView(w).localSeq != localSeq || !w.browse.enabled {
 		t.Fatal("filtering performed paired navigation")
 	}
 	// Explicit paths still navigate when a counterpart is filtered out.
@@ -418,7 +420,7 @@ func TestSFTPBrowseIntegratesWithIndependentFiltersAndHeaderMenus(t *testing.T) 
 		t.Fatal(err)
 	}
 	dualWait(t, state, w, view, func() bool { return !w.navigationBusy() })
-	if w.view.path != "/home/test/docs" || w.view.lfolder.path != filepath.Join(dir, "docs") || !w.browse.enabled {
+	if fixtureTabView(w).path != "/home/test/docs" || fixtureTabView(w).lfolder.path != filepath.Join(dir, "docs") || !w.browse.enabled {
 		t.Fatal("paired path navigation lost its roots with active filters")
 	}
 	if err := view.Resize(640, 600); err != nil {
@@ -432,8 +434,8 @@ func TestSFTPBrowseIntegratesWithIndependentFiltersAndHeaderMenus(t *testing.T) 
 	if err := view.Keys("escape"); err != nil {
 		t.Fatal(err)
 	}
-	w.view.lfolder.showHidden = true
-	w.window.Invalidate()
+	fixtureTabView(w).lfolder.showHidden = true
+	w.owner.options.Invalidate()
 	view.Driver().Pump()
 	view.Rest()
 	for _, id := range []gfx.ID{sftpWindowHidden[0], hitSFTPBrowseSync, sftpWindowMore[0]} {
@@ -442,12 +444,12 @@ func TestSFTPBrowseIntegratesWithIndependentFiltersAndHeaderMenus(t *testing.T) 
 			t.Fatal("local toolbar overflowed a narrow pane", id, bounds)
 		}
 	}
-	w.activeLocal, w.view.local = false, false
+	fixtureTab(w).kind, fixtureTabView(w).local = sftpPaneRemote, false
 	dualClickID(t, view, hitSFTPLocalStar)
-	if !w.view.bookmark.open || !w.activeLocal || view.Snapshot().Focused != hitSFTPBookmarkFields.At(1) || w.headerMenuOpen() {
+	if !fixtureTabView(w).bookmark.open || !fixtureTab(w).isLocal() || view.Snapshot().Focused != hitSFTPBookmarkFields.At(1) || w.headerMenuOpen() {
 		t.Fatal("the local star did not move the focus away from the remote pane")
 	}
-	if len(w.view.worker.Transfers(nil)) != 0 {
+	if len(fixtureTabView(w).worker.Transfers(nil)) != 0 {
 		t.Fatal("filtering or paired navigation queued a transfer")
 	}
 }
@@ -457,7 +459,7 @@ func TestSFTPBrowseIntegratesWithIndependentFiltersAndHeaderMenus(t *testing.T) 
 func TestSFTPFavoriteScopeChangesPersistWithoutDuplicatingOrOverfilling(t *testing.T) {
 	state, w, _, host, dir := dualSFTPFixture(t, 1)
 	view := host.windows[0].view
-	w.session.host.CatalogID = "scope-edit"
+	fixtureTab(w).session.host.CatalogID = "scope-edit"
 	state.sftpBookmarks = []sftpBookmark{{host: "scope-edit", name: "项目", local: dir, path: "/home/test"}}
 	pressFavoriteStar(t, w, view, false)
 	w.click(hitSFTPBookmarkScopeShared)
@@ -465,7 +467,7 @@ func TestSFTPFavoriteScopeChangesPersistWithoutDuplicatingOrOverfilling(t *testi
 	if len(state.sftpBookmarks) != 1 || !state.sftpBookmarks[0].shared || state.sftpBookmarks[0].host != "" {
 		t.Fatal("scope edit did not update the original record")
 	}
-	other := w.session
+	other := fixtureTab(w).session
 	other.host.CatalogID = "other"
 	if len(state.sftpHostBookmarks(&other)) != 1 {
 		t.Fatal("an all-connections favorite was unavailable to another host")
@@ -482,7 +484,7 @@ func TestSFTPFavoriteScopeChangesPersistWithoutDuplicatingOrOverfilling(t *testi
 	pressFavoriteStar(t, w, view, false)
 	w.click(hitSFTPBookmarkScopeShared)
 	w.click(hitSFTPBookmarkSave)
-	if w.view.bookmark.errorText == "" || state.sftpBookmarks[0].shared {
+	if fixtureTabView(w).bookmark.errorText == "" || state.sftpBookmarks[0].shared {
 		t.Fatal("moving scopes bypassed the destination limit")
 	}
 }

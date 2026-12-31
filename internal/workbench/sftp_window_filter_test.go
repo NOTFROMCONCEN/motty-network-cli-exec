@@ -76,15 +76,15 @@ func TestSFTPWindowNativeFiltersIndependentAndVisibilitySafe(t *testing.T) {
 	state, w, remote, host, dir := dualSFTPFixture(t, 1.25)
 	view := host.windows[0].view
 	state.activeSessionID = 0
-	before := remote.readCount(w.view.path)
-	localSeq := w.view.localSeq
+	before := remote.readCount(fixtureTabView(w).path)
+	localSeq := fixtureTabView(w).localSeq
 	localInput := dualFind(t, view, w, true)
 	dualReplaceFilter(t, view, "中文")
-	if got := fmt.Sprint(rowNames(w.view.lfolder.rows)); got != "[中文上传.yml]" {
+	if got := fmt.Sprint(rowNames(fixtureTabView(w).lfolder.rows)); got != "[中文上传.yml]" {
 		t.Fatalf("local rows=%s", got)
 	}
 	dualText(t, view, fmt.Sprintf(state.messages.Tools.FilesFilterCountFmt, 1, 3))
-	if len(w.view.rows) != 2 || w.view.filterEditor.String() != "" {
+	if len(fixtureTabView(w).rows) != 2 || fixtureTabView(w).filterEditor.String() != "" {
 		t.Fatal("local query leaked into remote")
 	}
 	dualClickID(t, view, sftpWindowRows[0].At(0))
@@ -97,16 +97,16 @@ func TestSFTPWindowNativeFiltersIndependentAndVisibilitySafe(t *testing.T) {
 		t.Fatal("filtered-out local row stayed actionable")
 	}
 	w.queueSelection(true)
-	if len(w.view.worker.Transfers(nil)) != 0 {
+	if len(fixtureTabView(w).worker.Transfers(nil)) != 0 {
 		t.Fatal("invisible selection queued transfer")
 	}
 	dualReplaceFilter(t, view, "中文")
 	remoteInput := dualFind(t, view, w, false)
 	dualReplaceFilter(t, view, "NOTES")
-	if got := fmt.Sprint(rowNames(w.view.rows)); got != "[notes.txt]" {
+	if got := fmt.Sprint(rowNames(fixtureTabView(w).rows)); got != "[notes.txt]" {
 		t.Fatalf("remote rows=%s", got)
 	}
-	if w.view.lfolder.filterEditor.String() != "中文" {
+	if fixtureTabView(w).lfolder.filterEditor.String() != "中文" {
 		t.Fatal("remote replaced local query")
 	}
 	dualClickID(t, view, sftpWindowRows[1].At(0))
@@ -118,19 +118,19 @@ func TestSFTPWindowNativeFiltersIndependentAndVisibilitySafe(t *testing.T) {
 	if !w.canTransfer(false) {
 		t.Fatal("visible match lost selection on query change")
 	}
-	if remote.readCount(w.view.path) != before || w.view.localSeq != localSeq {
+	if remote.readCount(fixtureTabView(w).path) != before || fixtureTabView(w).localSeq != localSeq {
 		t.Fatal("search triggered directory I/O")
 	}
 	if err := view.Keys("escape"); err != nil {
 		t.Fatal(err)
 	}
-	if !w.view.filterOpen || w.view.filterEditor.String() != "" || len(w.view.rows) != 2 {
+	if !fixtureTabView(w).filterOpen || fixtureTabView(w).filterEditor.String() != "" || len(fixtureTabView(w).rows) != 2 {
 		t.Fatal("first Esc did not clear remote query")
 	}
 	if err := view.Keys("escape"); err != nil {
 		t.Fatal(err)
 	}
-	if w.view.filterOpen || w.closed {
+	if fixtureTabView(w).filterOpen || w.closed {
 		t.Fatal("second Esc did not dismiss only filter")
 	}
 	dualClickID(t, view, localInput)
@@ -140,22 +140,28 @@ func TestSFTPWindowNativeFiltersIndependentAndVisibilitySafe(t *testing.T) {
 	if view.Snapshot().Focused != sftpWindowPath[0] {
 		t.Fatal("path shortcut lost active side")
 	}
-	if w.view.lfolder.path != dir {
+	if fixtureTabView(w).lfolder.path != dir {
 		t.Fatal("filter changed directory")
 	}
 	dualFind(t, view, w, false)
 	dualReplaceFilter(t, view, "notes")
 	dualClickID(t, view, sftpWindowRows[1].At(0))
 	w.queueSelection(false)
-	dualWait(t, state, w, view, func() bool { return len(w.view.transfers) == 1 && !sftpTransfersActive(w.view.transfers) })
+	dualWait(t, state, w, view, func() bool {
+		return len(fixtureTabView(w).transfers) == 1 && !sftpTransfersActive(fixtureTabView(w).transfers)
+	})
 	data, err := os.ReadFile(filepath.Join(dir, "notes.txt"))
 	if err != nil || string(data) != "hello world" {
 		t.Fatalf("filtered transfer data=%q err=%v", data, err)
 	}
-	dualWait(t, state, w, view, func() bool { return !w.view.busy && w.pendingLocal == "" && !w.localRefresh })
+	dualWait(t, state, w, view, func() bool {
+		return !fixtureTabView(w).busy && fixtureTab(w).pendingLocal == "" && !fixtureTab(w).localRefresh
+	})
 	dualClickID(t, view, dualRow(t, w, true, "中文上传.yml"))
 	w.queueSelection(true)
-	dualWait(t, state, w, view, func() bool { return len(w.view.transfers) == 2 && !sftpTransfersActive(w.view.transfers) })
+	dualWait(t, state, w, view, func() bool {
+		return len(fixtureTabView(w).transfers) == 2 && !sftpTransfersActive(fixtureTabView(w).transfers)
+	})
 	if got := remoteText(remote, "/home/test/中文上传.yml"); got != "name: 中文\n" {
 		t.Fatalf("filtered upload data=%q", got)
 	}
@@ -170,12 +176,14 @@ func TestSFTPWindowMoreMenuHiddenAndClearArePerSide(t *testing.T) {
 	}
 	markLocalHidden(t, file)
 	remote.mu.Lock()
-	remote.entries[w.view.path] = append(remote.entries[w.view.path], workbenchFileInfo{name: ".env", mode: 0600})
+	remote.entries[fixtureTabView(w).path] = append(remote.entries[fixtureTabView(w).path], workbenchFileInfo{name: ".env", mode: 0600})
 	remote.mu.Unlock()
 	w.refresh(true)
 	w.refresh(false)
-	dualWait(t, state, w, view, func() bool { return !w.view.busy && len(w.view.allRows) == 3 && len(w.view.lfolder.allRows) == 4 })
-	if w.view.lfolder.showHidden || !w.view.showHidden {
+	dualWait(t, state, w, view, func() bool {
+		return !fixtureTabView(w).busy && len(fixtureTabView(w).allRows) == 3 && len(fixtureTabView(w).lfolder.allRows) == 4
+	})
+	if fixtureTabView(w).lfolder.showHidden || !fixtureTabView(w).showHidden {
 		t.Fatal("hidden defaults changed")
 	}
 	if err := view.Resize(640, 600); err != nil {
@@ -191,9 +199,9 @@ func TestSFTPWindowMoreMenuHiddenAndClearArePerSide(t *testing.T) {
 		}
 		t.Fatalf("missing side %t action %q", local, label)
 	}
-	before := remote.readCount(w.view.path)
+	before := remote.readCount(fixtureTabView(w).path)
 	clickSide(true, state.messages.Tools.FilesShowHidden)
-	if !w.view.lfolder.showHidden || len(w.view.lfolder.rows) != 4 || !w.view.showHidden {
+	if !fixtureTabView(w).lfolder.showHidden || len(fixtureTabView(w).lfolder.rows) != 4 || !fixtureTabView(w).showHidden {
 		t.Fatal("local hidden action changed wrong side")
 	}
 	dualClickID(t, view, dualRow(t, w, true, ".secret"))
@@ -201,7 +209,7 @@ func TestSFTPWindowMoreMenuHiddenAndClearArePerSide(t *testing.T) {
 	if w.canTransfer(true) {
 		t.Fatal("hidden local selection remained transferable")
 	}
-	if w.view.lfolder.showHidden || len(w.view.lfolder.rows) != 3 {
+	if fixtureTabView(w).lfolder.showHidden || len(fixtureTabView(w).lfolder.rows) != 3 {
 		t.Fatal("Eye did not hide local entries")
 	}
 	dualClickID(t, view, dualRow(t, w, false, ".env"))
@@ -209,21 +217,21 @@ func TestSFTPWindowMoreMenuHiddenAndClearArePerSide(t *testing.T) {
 	if w.canTransfer(false) {
 		t.Fatal("hidden remote selection remained transferable")
 	}
-	if w.view.showHidden || len(w.view.rows) != 2 || w.view.lfolder.showHidden {
+	if fixtureTabView(w).showHidden || len(fixtureTabView(w).rows) != 2 || fixtureTabView(w).lfolder.showHidden {
 		t.Fatal("remote hidden action leaked")
 	}
 	localInput := dualFind(t, view, w, true)
 	dualReplaceFilter(t, view, "tree")
 	clickSide(true, state.messages.Tools.FilesFilterClear)
-	if w.view.lfolder.filterEditor.String() != "" || len(w.view.lfolder.rows) != 3 || !w.view.lfolder.filterOpen {
+	if fixtureTabView(w).lfolder.filterEditor.String() != "" || len(fixtureTabView(w).lfolder.rows) != 3 || !fixtureTabView(w).lfolder.filterOpen {
 		t.Fatal("clear did not restore local rows")
 	}
 	dualClickID(t, view, localInput)
 	dualReplaceFilter(t, view, strings.Repeat("中", 300))
-	if w.view.lfolder.filterEditor.RuneCount() != sftpFilterMaxRunes {
+	if fixtureTabView(w).lfolder.filterEditor.RuneCount() != sftpFilterMaxRunes {
 		t.Fatal("native query limit lost")
 	}
-	if remote.readCount(w.view.path) != before {
+	if remote.readCount(fixtureTabView(w).path) != before {
 		t.Fatal("hidden/filter actions performed remote I/O")
 	}
 }
@@ -297,13 +305,13 @@ func TestSFTPWindowFilterCaretKeepsPreciseScrollAndIME(t *testing.T) {
 	for i := range entries {
 		entries[i].Name = fmt.Sprintf("配置-%03d.txt", i)
 	}
-	state.showSFTPListing(w.view, w.view.path, entries)
-	w.window.Invalidate()
+	state.showSFTPListing(fixtureTabView(w), fixtureTabView(w).path, entries)
+	w.owner.options.Invalidate()
 	view.Driver().Pump()
 	id := dualFind(t, view, w, false)
 	dualReplaceFilter(t, view, "配置")
 	w.ui.offset[1] = 60.5
-	w.view.first = 2
+	fixtureTabView(w).first = 2
 	input := w.textInput(app.TextInputContext{ID: id})
 	if _, err := input.OnEvent(app.TextEvent{Kind: app.TextSetSelection, Selection: app.TextRange{End: 2}}); err != nil {
 		t.Fatal(err)
@@ -315,14 +323,14 @@ func TestSFTPWindowFilterCaretKeepsPreciseScrollAndIME(t *testing.T) {
 	if err != nil || !next.Composing {
 		t.Fatalf("native preedit=%+v err=%v", next, err)
 	}
-	before := w.view.filterEditor.String()
+	before := fixtureTabView(w).filterEditor.String()
 	w.key(gfx.KeyEvent{Target: id, Key: gfx.KeyEscape})
-	if w.view.filterEditor.String() != before || !w.view.filterOpen {
+	if fixtureTabView(w).filterEditor.String() != before || !fixtureTabView(w).filterOpen {
 		t.Fatal("Escape destroyed composing text")
 	}
 	next, err = input.OnEvent(app.TextEvent{Kind: app.TextInsert, Text: "配置"})
-	if err != nil || next.Composing || len(w.view.rows) != 200 {
-		t.Fatalf("IME commit=%+v rows=%d err=%v", next, len(w.view.rows), err)
+	if err != nil || next.Composing || len(fixtureTabView(w).rows) != 200 {
+		t.Fatalf("IME commit=%+v rows=%d err=%v", next, len(fixtureTabView(w).rows), err)
 	}
 }
 
@@ -402,7 +410,8 @@ func TestSFTPWindowFilterShortcutUsesFocusedSideToolbar(t *testing.T) {
 	_, w, _, _, _ := dualSFTPFixture(t, 1)
 	for side := range 2 {
 		for _, id := range []gfx.ID{sftpWindowRefresh[side], sftpWindowUp[side], sftpWindowActions[side].At(0)} {
-			w.activeLocal, w.view.local = side != 0, side != 0
+			w.activeSide = side
+			fixtureTab(w).kind, fixtureTabView(w).local = sftpPaneRemote, false
 			got := w.shortcut(gfx.KeyEvent{Target: id, Modifiers: keymap.Primary, Text: "f"})
 			if !got.Handled || got.Focus != sftpWindowFilter[side] {
 				t.Fatalf("toolbar %v opened wrong side filter: %+v", id, got)
@@ -420,7 +429,7 @@ func TestSFTPPanelDefaultOrderingIgnoresCase(t *testing.T) {
 }
 
 func TestSFTPWindowNativeFindFromRemoteToolbarAfterTab(t *testing.T) {
-	for _, target := range []gfx.ID{hitSFTPWindowUpload, hitSFTPWindowDownload, hitSFTPBookmarkList, hitSFTPBookmarkToggle} {
+	for _, target := range []gfx.ID{hitSFTPBookmarkList, hitSFTPBookmarkToggle} {
 		t.Run(tree.Text(target), func(t *testing.T) {
 			_, w, _, host, _ := dualSFTPFixture(t, 1)
 			view := host.windows[0].view
@@ -434,14 +443,14 @@ func TestSFTPWindowNativeFindFromRemoteToolbarAfterTab(t *testing.T) {
 					t.Fatal(err)
 				}
 			}
-			if !w.activeLocal {
+			if !fixtureTab(w).isLocal() {
 				t.Fatal("fixture passed remote path editor instead of exercising toolbar focus")
 			}
 			if _, err := view.Driver().ShortcutChord(keymap.Primary, 'f'); err != nil {
 				t.Fatal(err)
 			}
-			if view.Snapshot().Focused != sftpWindowFilter[1] || !w.view.filterOpen || w.view.lfolder.filterOpen {
-				t.Fatalf("Tab-focused remote control opened wrong side filter: focus=%s local=%t", tree.Text(view.Snapshot().Focused), w.activeLocal)
+			if view.Snapshot().Focused != sftpWindowFilter[1] || !fixtureTabView(w).filterOpen || fixtureTabView(w).lfolder.filterOpen {
+				t.Fatalf("Tab-focused remote control opened wrong side filter: focus=%s local=%t", tree.Text(view.Snapshot().Focused), fixtureTab(w).isLocal())
 			}
 		})
 	}

@@ -55,8 +55,8 @@ func TestAppearanceFollowTerminalInvalidatesDetachedSFTPOnSchemeChange(t *testin
 	state.rebuildTerminalLook()
 	invalidations := 0
 	state.options.Invalidate = func() { invalidations++ }
-	state.sftpWindows = map[uint32]*sftpWindow{1: {owner: state}}
-	defer func() { state.sftpWindows = nil }()
+	state.sftpWorkspace = &sftpWindow{owner: state}
+	defer func() { state.sftpWorkspace = nil }()
 
 	if !state.setTerminalScheme(colorSchemes[1].id) {
 		t.Fatal("the first scheme did not change")

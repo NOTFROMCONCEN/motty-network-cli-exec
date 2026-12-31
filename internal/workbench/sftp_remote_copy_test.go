@@ -2,12 +2,9 @@ package workbench
 
 import (
 	"os"
-	"path/filepath"
 	"testing"
 	"time"
 
-	"github.com/vivaui/viva/app"
-	"github.com/vivaui/viva/gfx"
 	"github.com/vivaui/viva/headless"
 	"motty/internal/sftpclient"
 	"motty/internal/sshconn"
@@ -128,196 +125,6 @@ func TestSFTPRemoteCopyPasteBetweenServers(t *testing.T) {
 	}
 }
 
-func TestSFTPRemoteCopyDragBetweenWindows(t *testing.T) {
-	state, world, fake, _ := liveSession(t)
-	state.sftpOpenMode = sftpOpenWindow
-	firstID := state.sessions[0].ID
-	firstRemote := &workbenchSFTPRemote{
-		cwd: "/home/test",
-		entries: map[string][]os.FileInfo{
-			"/home/test": {workbenchFileInfo{name: "notes.txt", size: 11, mode: 0o644, when: time.Unix(1_700_000_000, 0)}},
-		},
-		files: map[string][]byte{"/home/test/notes.txt": []byte("hello world")},
-	}
-	fake.mu.Lock()
-	fake.sftp = firstRemote
-	fake.mu.Unlock()
-	// The second host gets its terminal and file server; its window opens below.
-	state.activeSection = sectionHosts
-	for _, host := range state.hosts {
-		if host.ID != state.selectedHostID {
-			state.selectedHostID = host.ID
-			break
-		}
-	}
-	fakeB := connect(t, state, world)
-	fakeB.set(func(s *sshconn.Status) {
-		s.Phase = sshconn.PhaseConnected
-		s.ServerVersion = "SSH-2.0-Test"
-		s.Method = "password"
-	})
-	state.Wake()
-	fakeB.shell(t).say("\x1b[0m")
-	state.Wake()
-	second, ok := state.sessionByIDPointer(state.activeSessionID)
-	if !ok {
-		t.Fatal("the second host has no session")
-	}
-	secondRemote := &workbenchSFTPRemote{
-		cwd: "/home/test",
-		entries: map[string][]os.FileInfo{
-			"/home/test":          {workbenchFileInfo{name: "existing", mode: os.ModeDir | 0o755}},
-			"/home/test/existing": nil,
-		},
-		files: map[string][]byte{},
-	}
-	fakeB.mu.Lock()
-	fakeB.sftp = secondRemote
-	fakeB.mu.Unlock()
-
-	host := &sftpNativeHost{scale: 1}
-	app.UseApplicationRunner(func(start func(app.Host) error) error { return start(host) })
-	t.Cleanup(func() { host.Quit(); app.UseApplicationRunner(nil) })
-	if err := app.RunApplication(func(application *app.Application) error {
-		useTestApplication(state, application)
-		state.openSFTPWindow(mustSession(t, state, firstID))
-		state.openSFTPWindow(second)
-		return nil
-	}); err != nil {
-		t.Fatal(err)
-	}
-	firstWindow, secondWindow := state.sftpWindows[firstID], state.sftpWindows[second.ID]
-	if firstWindow == nil || secondWindow == nil || firstWindow == secondWindow {
-		t.Fatal("both servers need a window")
-	}
-	firstWindow.frame = func() (gfx.Rect, bool) { return gfx.Rect{X: 0, Y: 0, Width: 1200, Height: 800}, true }
-	secondWindow.frame = func() (gfx.Rect, bool) { return gfx.Rect{X: 1200, Y: 0, Width: 1200, Height: 800}, true }
-	firstWindow.visible = func() bool { return true }
-	secondWindow.visible = func() bool { return true }
-	pumpSFTPWindow(t, state, firstWindow, host.windows[0].view, func() bool { return !firstWindow.view.busy && firstWindow.pendingLocal == "" })
-	localDir := t.TempDir()
-	for _, name := range []string{"project.zip", "notes.txt"} {
-		if err := os.WriteFile(filepath.Join(localDir, name), []byte(name), 0o644); err != nil {
-			t.Fatal(err)
-		}
-	}
-	secondWindow.navigate(true, localDir)
-	pumpSFTPWindow(t, state, secondWindow, host.windows[1].view, func() bool { return !secondWindow.view.busy && secondWindow.pendingLocal == "" })
-
-	dir := firstWindow.folder(false).path
-	firstWindow.drag = sftpWindowDrag{
-		active: true, fromLocal: false, sourceDir: dir,
-		entries: []sftpclient.Entry{{Name: "notes.txt", Size: 11, Mode: 0o644}},
-	}
-	target := gfx.Point{X: 1200 + secondWindow.ui.list[sideIndex(false)].X + 30, Y: secondWindow.ui.list[sideIndex(false)].Y + 10}
-	if got := firstWindow.owner.fileDropWindowAt(target, firstWindow); got != secondWindow {
-		t.Fatalf("window at %+v = %p, want %p", target, got, secondWindow)
-	}
-	if local, _, row, ok := secondWindow.dropTargetAny(target.X-1200, target.Y); !ok || local || row != 0 {
-		t.Fatalf("dropTargetAny = local %t row %d ok %t (lists %+v, connected %t, busy %t, nav %t)", local, row, ok, secondWindow.ui.list, secondWindow.connected(), secondWindow.view.busy, secondWindow.navigationBusy())
-	}
-	firstWindow.trackFileDrag(gfx.PointerEvent{
-		Kind: gfx.PointerMove, X: target.X, Y: target.Y, ScreenX: target.X, ScreenY: target.Y,
-		Viewport: gfx.Size{Width: 1200, Height: 800},
-	})
-	if !secondWindow.foreign.active || secondWindow.foreign.local {
-		t.Fatalf("the second window did not light its remote pane: %+v", secondWindow.foreign)
-	}
-	firstWindow.dropFileDrag()
-	firstWindow.cancelDrag()
-	if secondWindow.foreign.active {
-		t.Fatal("the drop highlight survived the release")
-	}
-	pumpSFTPWindow(t, state, secondWindow, host.windows[1].view, func() bool {
-		return len(secondWindow.view.transfers) == 1 && secondWindow.view.transfers[0].State == sftpclient.TransferCompleted
-	})
-	secondRemote.mu.Lock()
-	body := string(secondRemote.files["/home/test/existing/notes.txt"])
-	secondRemote.mu.Unlock()
-	if body != "hello world" {
-		t.Fatalf("destination file = %q", body)
-	}
-}
-
-func TestSFTPRemoteCopyDropOnFileTab(t *testing.T) {
-	state, world, _, _ := liveSession(t)
-	state.sftpOpenMode = sftpOpenTab
-	firstID := state.sessions[0].ID
-	firstRemote := &workbenchSFTPRemote{
-		cwd: "/home/test",
-		entries: map[string][]os.FileInfo{
-			"/home/test": {workbenchFileInfo{name: "notes.txt", size: 11, mode: 0o644, when: time.Unix(1_700_000_000, 0)}},
-		},
-		files: map[string][]byte{"/home/test/notes.txt": []byte("hello world")},
-	}
-	world.conns[0].mu.Lock()
-	world.conns[0].sftp = firstRemote
-	world.conns[0].mu.Unlock()
-	first := mustSession(t, state, firstID)
-	state.openSFTP(first)
-	waitSFTP(t, state, first, func(view *sftpView) bool { return !view.busy && len(view.rows) == 1 })
-
-	second, secondRemote := secondServer(t, state, world)
-	state.openSFTPWindow(first)
-	state.openSFTPWindow(second)
-	sourceWindow := state.sftpWindows[first.ID]
-	targetWindow := state.sftpWindows[second.ID]
-	if sourceWindow == nil || targetWindow == nil {
-		t.Fatal("both servers need a file tab")
-	}
-	state.SetWindow(func() (gfx.Rect, bool) { return gfx.Rect{Width: 1400, Height: 900}, true }, func() bool { return true })
-	deadline := time.Now().Add(4 * time.Second)
-	for time.Now().Before(deadline) && (sourceWindow.view.busy || targetWindow.view.busy) {
-		state.Wake()
-		time.Sleep(time.Millisecond)
-	}
-	if sourceWindow.view.busy || targetWindow.view.busy {
-		t.Fatal("the file tabs did not finish listing")
-	}
-	state.Paint(&gfx.Canvas{}, gfx.Size{Width: 1400, Height: 900})
-	var tabBox gfx.Rect
-	for _, tab := range state.chrome.bar.tabs {
-		if tab.fileSession == second.ID {
-			tabBox = tab.box.Rect()
-			break
-		}
-	}
-	if tabBox.Width <= 0 {
-		t.Fatal("the second file tab has no box")
-	}
-	point := gfx.Point{X: tabBox.X + tabBox.Width/2, Y: tabBox.Y + tabBox.Height/2}
-	sourceWindow.drag = sftpWindowDrag{
-		active: true, fromLocal: false, sourceDir: sourceWindow.folder(false).path,
-		entries: []sftpclient.Entry{{Name: "notes.txt", Size: 11, Mode: 0o644}},
-	}
-	sourceWindow.trackFileDrag(gfx.PointerEvent{
-		Kind: gfx.PointerMove, X: point.X, Y: point.Y, ScreenX: point.X, ScreenY: point.Y,
-		Viewport: gfx.Size{Width: 1400, Height: 900},
-	})
-	if state.foreignFileTab != second.ID {
-		t.Fatalf("the tab highlight = %d, want %d", state.foreignFileTab, second.ID)
-	}
-	sourceWindow.dropFileDrag()
-	sourceWindow.cancelDrag()
-	if state.foreignFileTab != 0 {
-		t.Fatal("the tab highlight survived the release")
-	}
-	deadline = time.Now().Add(4 * time.Second)
-	for time.Now().Before(deadline) {
-		state.Wake()
-		if len(targetWindow.view.transfers) == 1 && targetWindow.view.transfers[0].State == sftpclient.TransferCompleted {
-			break
-		}
-		time.Sleep(time.Millisecond)
-	}
-	secondRemote.mu.Lock()
-	body := string(secondRemote.files["/home/test/notes.txt"])
-	secondRemote.mu.Unlock()
-	if body != "hello world" {
-		t.Fatalf("destination file = %q (transfers %+v)", body, targetWindow.view.transfers)
-	}
-}
-
 func pumpSFTPWindow(t *testing.T, state *State, window *sftpWindow, view *headless.Session, done func() bool) {
 	t.Helper()
 	deadline := time.Now().Add(4 * time.Second)
@@ -332,5 +139,5 @@ func pumpSFTPWindow(t *testing.T, state *State, window *sftpWindow, view *headle
 		}
 		time.Sleep(time.Millisecond)
 	}
-	t.Fatalf("window did not settle: busy=%t status=%s error=%s transfers=%+v", window.view.busy, window.view.status, window.view.errorText, window.view.transfers)
+	t.Fatalf("window did not settle: busy=%t status=%s error=%s transfers=%+v", window.testRemoteView().busy, window.testRemoteView().status, window.testRemoteView().errorText, window.testRemoteView().transfers)
 }

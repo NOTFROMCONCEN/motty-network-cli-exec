@@ -45,15 +45,15 @@ func TestSFTPWindowUploadShowsProgressBeforeCompletion(t *testing.T) {
 	if err := os.WriteFile(filepath.Join(directory, name), payload, 0600); err != nil {
 		t.Fatal(err)
 	}
-	w.owner.listLocal(w.view, directory)
-	dualWait(t, state, w, view, func() bool { return !w.view.localBusy && len(w.view.lfolder.rows) == 4 })
+	w.owner.listLocal(fixtureTabView(w), directory)
+	dualWait(t, state, w, view, func() bool { return !fixtureTabView(w).localBusy && len(fixtureTabView(w).lfolder.rows) == 4 })
 	gate := make(chan struct{})
 	var once sync.Once
 	release := func() { once.Do(func() { close(gate) }) }
 	defer release()
-	w.view.worker.Close()
+	fixtureTabView(w).worker.Close()
 	backend := &progressUploadRemote{workbenchSFTPRemote: remote, gate: gate}
-	w.view.worker = sftpclient.NewWorker(func() (sftpclient.Remote, error) { return backend, nil }, w.invalidate)
+	fixtureTabView(w).worker = sftpclient.NewWorker(func() (sftpclient.Remote, error) { return backend, nil }, w.invalidate)
 	if err := view.RightClickLabel(name); err != nil {
 		t.Fatal(err)
 	}
@@ -62,19 +62,18 @@ func TestSFTPWindowUploadShowsProgressBeforeCompletion(t *testing.T) {
 	if time.Since(started) > time.Second {
 		t.Fatal("upload menu blocked the UI")
 	}
-	if w.queueCount() != 1 {
+	if len(w.owner.transfers.entries) != 1 {
 		t.Fatal("upload was not immediately added to the queue")
 	}
 	dualWait(t, state, w, view, func() bool {
-		return len(w.view.transfers) == 1 && w.view.transfers[0].BytesDone > 0
+		return len(fixtureTabView(w).transfers) == 1 && fixtureTabView(w).transfers[0].BytesDone > 0
 	})
-	job := w.view.transfers[0]
+	job := fixtureTabView(w).transfers[0]
 	if job.State != sftpclient.TransferRunning || job.BytesDone >= job.BytesTotal {
 		t.Fatal("queue skipped intermediate upload progress")
 	}
-	dualHit(t, view, sftpWindowQueueRows.At(state.transfers.entries[0].id))
 	release()
-	dualWait(t, state, w, view, func() bool { return w.view.transfers[0].State == sftpclient.TransferCompleted })
+	dualWait(t, state, w, view, func() bool { return fixtureTabView(w).transfers[0].State == sftpclient.TransferCompleted })
 	remote.mu.Lock()
 	actual := append([]byte(nil), remote.files["/home/test/"+name]...)
 	remote.mu.Unlock()

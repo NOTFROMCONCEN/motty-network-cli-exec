@@ -92,13 +92,13 @@ func TestTransferWindowSelectionPropertiesDescribesItsSelection(t *testing.T) {
 	view := host.windows[0].view
 	// The menu describes the pane the press landed in, and a press in the
 	// server's pane makes it the active one.
-	w.activeLocal, w.view.local = false, false
+	w.activeSide, w.testRemoteTab().view.local = 1, false
 	selectSFTPRows(t, w.folder(false), "docs", "notes.txt")
 	rows := w.windowMenuRows()
 	if ids := sftpMenuRowIDs(rows); !ids[sftpWindowMenuActions.At(sftpWindowActionIndex(hitSFTPProperties))] {
 		t.Fatal("the transfer window's file menu did not offer the selection's properties")
 	}
-	w.fileAction(false, hitSFTPProperties)
+	w.fileAction(w.activeSide, hitSFTPProperties)
 	if !w.fileProperties.open || state.modal != modalNone {
 		t.Fatalf("window properties = %+v, main modal = %d", w.fileProperties, state.modal)
 	}

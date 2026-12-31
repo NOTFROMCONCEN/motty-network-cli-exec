@@ -53,7 +53,7 @@ func TestSSHBrowserOpensTheChosenFamily(t *testing.T) {
 	previous := startSSHBrowser
 	t.Cleanup(func() { startSSHBrowser = previous })
 	var opened sshbrowser.Family
-	startSSHBrowser = func(_ portforward.DialFunc, family sshbrowser.Family) (*sshbrowser.Browser, error) {
+	startSSHBrowser = func(_ portforward.DialFunc, _ sshbrowser.PipeFunc, family sshbrowser.Family) (*sshbrowser.Browser, error) {
 		opened = family
 		return nil, nil
 	}
@@ -73,7 +73,7 @@ func TestSSHBrowserNamesAMissingChosenFamily(t *testing.T) {
 
 	previous := startSSHBrowser
 	t.Cleanup(func() { startSSHBrowser = previous })
-	startSSHBrowser = func(portforward.DialFunc, sshbrowser.Family) (*sshbrowser.Browser, error) {
+	startSSHBrowser = func(_ portforward.DialFunc, _ sshbrowser.PipeFunc, _ sshbrowser.Family) (*sshbrowser.Browser, error) {
 		return nil, sshbrowser.ErrBrowserNotFound
 	}
 	state.openSSHBrowser(&state.sessions[0])

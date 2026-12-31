@@ -18,15 +18,15 @@ func fillSortTestRows(folder *sftpFolder) {
 // moved to after a re-sort (issue 2703).
 func TestSFTPWindowSortReturnsListToTop(t *testing.T) {
 	state := newTestState(t, freshOptions(t))
-	window := state.newSFTPWindow(&Session{})
-	defer delete(state.sftpWindows, window.session.ID)
+	state.ensureSFTPWorkspaceInitialized()
+	window := state.sftpWorkspace
 	for side := range 2 {
 		folder := window.folder(side == 0)
 		fillSortTestRows(folder)
 		folder.first = 2
 		folder.listPendingFirst = 2
 		folder.scrollOffset = 100
-		window.ui.sort[side] = sftpWindowSort{column: int(sftpColumnName)}
+		treeTabForSide(window, side == 0).sort = sftpWindowSort{column: int(sftpColumnName)}
 		window.sortFolderToTop(side == 0)
 		if folder.first != 0 || folder.listPendingFirst != 0 || folder.scrollOffset != 0 {
 			t.Fatalf("side %d: window sort left the list off the top: first=%d pending=%d offset=%v", side, folder.first, folder.listPendingFirst, folder.scrollOffset)

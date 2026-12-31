@@ -371,10 +371,10 @@ func TestSFTPWindowSamePaneDragMoveRemoteLocalAndTree(t *testing.T) {
 	if err := remote.Mkdir("/home/test/remote_sub"); err != nil {
 		t.Fatal(err)
 	}
-	state.listLocal(w.view, localDir)
-	state.listSFTP(w.view, "/home/test")
+	state.listLocal(fixtureTabView(w), localDir)
+	state.listSFTP(fixtureTabView(w), "/home/test")
 	waitWindowSFTP(t, w, func() bool {
-		return !w.view.busy && sftpFolderRowIndex(&w.view.sftpFolder, "remote_sub") >= 0 && sftpFolderRowIndex(&w.view.lfolder, "local_sub") >= 0
+		return !fixtureTabView(w).busy && sftpFolderRowIndex(&fixtureTabView(w).sftpFolder, "remote_sub") >= 0 && sftpFolderRowIndex(&fixtureTabView(w).lfolder, "local_sub") >= 0
 	})
 
 	size := gfx.Size{Width: 1200, Height: 800}
@@ -382,8 +382,8 @@ func TestSFTPWindowSamePaneDragMoveRemoteLocalAndTree(t *testing.T) {
 	w.paint(&canvas, size)
 
 	// 1. Remote pane same-side drag-move: notes.txt -> remote_sub.
-	rSrc := sftpFolderRowIndex(&w.view.sftpFolder, "notes.txt")
-	rDst := sftpFolderRowIndex(&w.view.sftpFolder, "remote_sub")
+	rSrc := sftpFolderRowIndex(&fixtureTabView(w).sftpFolder, "notes.txt")
+	rDst := sftpFolderRowIndex(&fixtureTabView(w).sftpFolder, "remote_sub")
 	rSrcPt := rowCenterPoint(w.ui.list[1], w.ui.offset[1], rSrc)
 	rDstPt := rowCenterPoint(w.ui.list[1], w.ui.offset[1], rDst)
 	w.pointer(gfx.PointerEvent{Kind: gfx.PointerDown, Button: gfx.PointerButtonPrimary, ClickCount: 1, X: rSrcPt.X, Y: rSrcPt.Y, Viewport: size, Target: w.rowID(1, rSrc)})
@@ -398,7 +398,7 @@ func TestSFTPWindowSamePaneDragMoveRemoteLocalAndTree(t *testing.T) {
 	}
 	w.pointer(gfx.PointerEvent{Kind: gfx.PointerUp, Button: gfx.PointerButtonPrimary, X: rDstPt.X, Y: rDstPt.Y, Viewport: size, Captured: true})
 	waitWindowSFTP(t, w, func() bool {
-		return !w.view.busy && sftpFolderRowIndex(&w.view.sftpFolder, "notes.txt") < 0
+		return !fixtureTabView(w).busy && sftpFolderRowIndex(&fixtureTabView(w).sftpFolder, "notes.txt") < 0
 	})
 	remote.mu.Lock()
 	_, remoteMoved := remote.files["/home/test/remote_sub/notes.txt"]
@@ -409,8 +409,8 @@ func TestSFTPWindowSamePaneDragMoveRemoteLocalAndTree(t *testing.T) {
 
 	// 2. Local pane same-side drag-move: local_file.txt -> local_sub.
 	w.paint(&canvas, size)
-	lSrc := sftpFolderRowIndex(&w.view.lfolder, "local_file.txt")
-	lDst := sftpFolderRowIndex(&w.view.lfolder, "local_sub")
+	lSrc := sftpFolderRowIndex(&fixtureTabView(w).lfolder, "local_file.txt")
+	lDst := sftpFolderRowIndex(&fixtureTabView(w).lfolder, "local_sub")
 	lSrcPt := rowCenterPoint(w.ui.list[0], w.ui.offset[0], lSrc)
 	lDstPt := rowCenterPoint(w.ui.list[0], w.ui.offset[0], lDst)
 	w.pointer(gfx.PointerEvent{Kind: gfx.PointerDown, Button: gfx.PointerButtonPrimary, ClickCount: 1, X: lSrcPt.X, Y: lSrcPt.Y, Viewport: size, Target: w.rowID(0, lSrc)})
@@ -420,7 +420,7 @@ func TestSFTPWindowSamePaneDragMoveRemoteLocalAndTree(t *testing.T) {
 	}
 	w.pointer(gfx.PointerEvent{Kind: gfx.PointerUp, Button: gfx.PointerButtonPrimary, X: lDstPt.X, Y: lDstPt.Y, Viewport: size, Captured: true})
 	waitWindowSFTP(t, w, func() bool {
-		return !w.view.localBusy && sftpFolderRowIndex(&w.view.lfolder, "local_file.txt") < 0
+		return !fixtureTabView(w).localBusy && sftpFolderRowIndex(&fixtureTabView(w).lfolder, "local_file.txt") < 0
 	})
 	if _, err := os.Stat(filepath.Join(localDir, "local_sub", "local_file.txt")); err != nil {
 		t.Fatalf("expected local_file.txt moved into local_sub/: %v", err)
@@ -430,12 +430,12 @@ func TestSFTPWindowSamePaneDragMoveRemoteLocalAndTree(t *testing.T) {
 	if err := os.WriteFile(filepath.Join(localDir, "tree_file.txt"), []byte("tree"), 0o644); err != nil {
 		t.Fatal(err)
 	}
-	state.listLocal(w.view, localDir)
+	state.listLocal(fixtureTabView(w), localDir)
 	w.enableDirectoryTree(0, localDir)
 	treeRowIdx := -1
 	waitWindowSFTP(t, w, func() bool {
 		w.paint(&canvas, size)
-		for i, row := range w.directoryTree[0].visible {
+		for i, row := range w.testLocalTab().directoryTree.visible {
 			if row.node != nil && sameSFTPPath(true, row.node.path, filepath.Join(localDir, "local_sub")) {
 				treeRowIdx = i
 				return true
@@ -443,24 +443,24 @@ func TestSFTPWindowSamePaneDragMoveRemoteLocalAndTree(t *testing.T) {
 		}
 		return false
 	})
-	w.directoryTree[0].tree.ScrollIntoView(treeRowIdx)
+	w.testLocalTab().directoryTree.tree.ScrollIntoView(treeRowIdx)
 	w.paint(&canvas, size)
-	tSrc := sftpFolderRowIndex(&w.view.lfolder, "tree_file.txt")
+	tSrc := sftpFolderRowIndex(&fixtureTabView(w).lfolder, "tree_file.txt")
 	tSrcPt := rowCenterPoint(w.ui.list[0], w.ui.offset[0], tSrc)
-	treeBounds := w.directoryTree[0].bounds
+	treeBounds := w.testLocalTab().directoryTree.bounds
 	treePt := gfx.Point{
 		X: treeBounds.X + treeBounds.Width/2,
-		Y: treeBounds.Y + (float32(treeRowIdx)+0.5)*sftpDirectoryTreeRowHeight - w.directoryTree[0].scrollOffset,
+		Y: treeBounds.Y + (float32(treeRowIdx)+0.5)*sftpDirectoryTreeRowHeight - w.testLocalTab().directoryTree.scrollOffset,
 	}
 	w.pointer(gfx.PointerEvent{Kind: gfx.PointerDown, Button: gfx.PointerButtonPrimary, ClickCount: 1, X: tSrcPt.X, Y: tSrcPt.Y, Viewport: size, Target: w.rowID(0, tSrc)})
 	w.pointer(gfx.PointerEvent{Kind: gfx.PointerMove, Button: gfx.PointerButtonPrimary, X: treePt.X, Y: treePt.Y, Viewport: size, Captured: true})
 	if !w.drag.active || w.drag.target.kind != sftpDragMove || w.drag.target.move.kind != sftpMoveTargetTree {
 		t.Fatalf("expected directory tree move target, active=%t navBusy=%t treeBounds=%+v scroll=%v rowIdx=%d pt=%+v target=%+v",
-			w.drag.active, w.navigationBusy(), treeBounds, w.directoryTree[0].scrollOffset, treeRowIdx, treePt, w.drag.target)
+			w.drag.active, w.navigationBusy(), treeBounds, w.testLocalTab().directoryTree.scrollOffset, treeRowIdx, treePt, w.drag.target)
 	}
 	w.pointer(gfx.PointerEvent{Kind: gfx.PointerUp, Button: gfx.PointerButtonPrimary, X: treePt.X, Y: treePt.Y, Viewport: size, Captured: true})
 	waitWindowSFTP(t, w, func() bool {
-		return !w.view.localBusy && sftpFolderRowIndex(&w.view.lfolder, "tree_file.txt") < 0
+		return !fixtureTabView(w).localBusy && sftpFolderRowIndex(&fixtureTabView(w).lfolder, "tree_file.txt") < 0
 	})
 	if _, err := os.Stat(filepath.Join(localDir, "local_sub", "tree_file.txt")); err != nil {
 		t.Fatalf("expected tree_file.txt moved via directory tree drop: %v", err)
@@ -480,10 +480,10 @@ func waitWindowSFTP(t *testing.T, w *sftpWindow, done func() bool) {
 		}
 		time.Sleep(5 * time.Millisecond)
 	}
-	tree := &w.directoryTree[0]
+	tree := &w.testLocalTab().directoryTree
 	t.Fatalf("timed out waiting for sftpWindow operation: busy=%t localBusy=%t status=%q errorText=%q localPath=%q remotePath=%q localRows=%d remoteRows=%d treeEnabled=%t treeVisible=%d treeNodes=%d",
-		w.view.busy, w.view.localBusy, w.view.status, w.view.errorText, w.view.lfolder.path, w.view.path,
-		len(w.view.lfolder.rows), len(w.view.sftpFolder.rows), tree.enabled, len(tree.visible), len(tree.nodes))
+		fixtureTabView(w).busy, fixtureTabView(w).localBusy, fixtureTabView(w).status, fixtureTabView(w).errorText, fixtureTabView(w).lfolder.path, fixtureTabView(w).path,
+		len(fixtureTabView(w).lfolder.rows), len(fixtureTabView(w).sftpFolder.rows), tree.enabled, len(tree.visible), len(tree.nodes))
 }
 
 // TestDockedPanelDragOnTerminalTypesTheRemotePath is the feature the issue asks

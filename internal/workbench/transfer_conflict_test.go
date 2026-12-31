@@ -85,7 +85,7 @@ func TestTransferConflictWaitsForAnotherConnectionsFileDialog(t *testing.T) {
 			var active *sftpView
 			if surface == "tab" {
 				s, _, w, _, _ := openSFTPTabFixture(t)
-				state, active = s, w.view
+				state, active = s, fixtureTabView(w)
 			} else {
 				s, session, _, _ := openTestSFTP(t)
 				state, active = s, session.files
@@ -107,13 +107,13 @@ func TestTransferConflictWaitsForAnotherConnectionsFileDialog(t *testing.T) {
 
 func TestTransferConflictBlocksSFTPWindowBackgroundInteraction(t *testing.T) {
 	state, _, w, remote, _ := openSFTPTabFixture(t)
-	bulkConflict(t, state, w.view, remote, "exists", "old")
-	state.showTransferConflict(w.view)
-	if !w.transferConflictOpen() || !w.listBlocked() || w.queueDetailsAllowed() {
+	bulkConflict(t, state, fixtureTabView(w), remote, "exists", "old")
+	state.showTransferConflict(fixtureTabView(w))
+	if !w.transferConflictOpen() || !w.listBlocked() {
 		t.Fatal("an open conflict prompt did not block background file-window interactions")
 	}
 	w.click(hitTransferConflictCancel)
-	if w.transferConflictOpen() || w.listBlocked() || !w.queueDetailsAllowed() {
+	if w.transferConflictOpen() || w.listBlocked() {
 		t.Fatal("canceling the conflict prompt left the file window blocked")
 	}
 }

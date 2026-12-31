@@ -30,10 +30,10 @@ func TestSFTPInlineRenameThroughTheFileLists(t *testing.T) {
 			case "window":
 				var host *sftpNativeHost
 				state, window, remote, host, _ = dualSFTPFixture(t, 1.5)
-				view, preview = window.view, host.windows[0].view
+				view, preview = window.testRemoteView(), host.windows[0].view
 			case "tab":
 				state, _, window, remote, _ = openSFTPTabFixture(t)
-				view = window.view
+				view = window.testRemoteView()
 			}
 			if preview == nil {
 				var err error

@@ -2241,8 +2241,8 @@ var chineseAISettings = AISettingsMessages{
 	MCPTransferDirectoryDesc:   "SFTP 只能从此目录及其子目录上传文件，也只能下载到这些位置。",
 	MCPTransferDirectoryUnset:  "未选择目录，代理无法使用 SFTP 上传或下载文件。",
 	MCPTransferDirectoryChoose: "选择文件夹",
-	CLITimeout:     "Net CLI 超时",
-	CLITimeoutDesc: "AI 在网络设备上执行命令时至少等待的秒数；设备回到提示符即提前结束。",
+	CLITimeout:                 "Net CLI 超时",
+	CLITimeoutDesc:             "AI 在网络设备上执行命令时至少等待的秒数；设备回到提示符即提前结束。",
 }
 var chineseTools = ToolsMessages{
 	SchemeGroup:             "终端配色",

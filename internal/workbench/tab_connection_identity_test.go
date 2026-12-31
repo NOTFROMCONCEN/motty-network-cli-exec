@@ -1,6 +1,7 @@
 package workbench
 
 import (
+	"math"
 	"strings"
 	"testing"
 
@@ -225,4 +226,15 @@ func TestRestoredDuplicateTabNamesArePreserved(t *testing.T) {
 	if restored.sessions[0].Title != "claude" || restored.sessions[1].Title != "claude" {
 		t.Fatalf("restored titles = %q, %q, want %q twice", restored.sessions[0].Title, restored.sessions[1].Title, "claude")
 	}
+}
+func paintedTabNumber(canvas *gfx.Canvas, tab barTab) string {
+	badge, title := tab.badge.Rect(), tab.title.Rect()
+	for _, text := range canvas.Texts() {
+		bounds := text.Bounds
+		if math.Abs(float64(bounds.Y-title.Y)) > 1 || bounds.X < badge.X+badge.Width || bounds.X >= title.X {
+			continue
+		}
+		return text.Value
+	}
+	return ""
 }

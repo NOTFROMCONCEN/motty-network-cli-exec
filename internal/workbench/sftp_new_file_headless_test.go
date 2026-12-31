@@ -74,11 +74,11 @@ func TestSFTPNewFileHeadlessInteractionAndScreenshots(t *testing.T) {
 		t.Fatal(err)
 	}
 
-	if w.view.dialog != sftpDialogCreateFile {
-		t.Fatalf("dialog = %v, want %v", w.view.dialog, sftpDialogCreateFile)
+	if fixtureTabView(w).dialog != sftpDialogCreateFile {
+		t.Fatalf("dialog = %v, want %v", fixtureTabView(w).dialog, sftpDialogCreateFile)
 	}
 
-	w.view.dialogEditor.Insert("config.json")
+	fixtureTabView(w).dialogEditor.Insert("config.json")
 	invalidator.Invalidate()
 	if err := preview.Rest(); err != nil {
 		t.Fatal(err)
@@ -103,7 +103,7 @@ func TestSFTPNewFileHeadlessInteractionAndScreenshots(t *testing.T) {
 	}
 
 	waitSFTPTab(t, state, w, func() bool {
-		return !w.view.busy && len(w.view.rows) == 3
+		return !fixtureTabView(w).busy && len(fixtureTabView(w).rows) == 3
 	})
 	time.Sleep(50 * time.Millisecond)
 	invalidator.Invalidate()
